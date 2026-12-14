@@ -1,0 +1,91 @@
+{
+ "etabli_le": "2026-12-14",
+ "version": "1.166",
+ "lot": "120.14",
+ "sections": [
+  {
+   "nom": "Connexion Et Compte",
+   "en_ligne": 11,
+   "bloque": 1,
+   "en_partie": 0,
+   "absent": 0
+  },
+  {
+   "nom": "Clients, Contrats, Contacts Et Personnels",
+   "en_ligne": 28,
+   "bloque": 0,
+   "en_partie": 0,
+   "absent": 0
+  },
+  {
+   "nom": "Pièces, Documents Et Envois Au Client",
+   "en_ligne": 15,
+   "bloque": 1,
+   "en_partie": 2,
+   "absent": 0
+  },
+  {
+   "nom": "Questionnaires / Formulaires",
+   "en_ligne": 11,
+   "bloque": 1,
+   "en_partie": 0,
+   "absent": 1
+  },
+  {
+   "nom": "Missions, Demandes, Échéances Et Traitements",
+   "en_ligne": 8,
+   "bloque": 0,
+   "en_partie": 0,
+   "absent": 3
+  },
+  {
+   "nom": "Paie Et RH",
+   "en_ligne": 13,
+   "bloque": 0,
+   "en_partie": 0,
+   "absent": 0
+  },
+  {
+   "nom": "Rapports",
+   "en_ligne": 11,
+   "bloque": 1,
+   "en_partie": 0,
+   "absent": 0
+  },
+  {
+   "nom": "Caisse, Paiements Et Comptabilité",
+   "en_ligne": 10,
+   "bloque": 0,
+   "en_partie": 0,
+   "absent": 0
+  },
+  {
+   "nom": "Communication",
+   "en_ligne": 14,
+   "bloque": 0,
+   "en_partie": 0,
+   "absent": 0
+  },
+  {
+   "nom": "Administration",
+   "en_ligne": 18,
+   "bloque": 0,
+   "en_partie": 0,
+   "absent": 0
+  },
+  {
+   "nom": "Espace Client",
+   "en_ligne": 22,
+   "bloque": 0,
+   "en_partie": 0,
+   "absent": 0
+  },
+  {
+   "nom": "Site Public",
+   "en_ligne": 8,
+   "bloque": 0,
+   "en_partie": 0,
+   "absent": 0
+  }
+ ]
+}

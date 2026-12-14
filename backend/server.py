@@ -41,6 +41,7 @@ from albarka_taches import router as taches_router  # noqa: E402  (lot 86 : tâc
 from albarka_services_web import router as services_web_router  # noqa: E402  (lot 90 : Mes Services Web, rappels au DG)
 from albarka_infos_connexion import router as infos_connexion_router  # noqa: E402  (lot 117 : informations du DG à sa connexion)
 from albarka_demandes_sawali import router as demandes_sawali_router  # noqa: E402  (lot 91 : demandes d'ALBARKA à SAWALI)
+from albarka_niveau_realisation import router as niveau_realisation_router  # noqa: E402  (lot 121 : niveau de réalisation, page Demandes à SAWALI)
 from albarka_ohada import router as ohada_router, me_router as ohada_me_router  # noqa: E402
 from albarka_payments import router as payments_router, webhook_router as payments_webhook_router  # noqa: E402
 # Lot 14 : encaissement PI-SPI (paramètres, transactions, notification désactivée)
@@ -143,6 +144,7 @@ api_router.include_router(missions_router)
 api_router.include_router(myaccount_router)
 api_router.include_router(taches_router)
 api_router.include_router(infos_connexion_router)   # lot 117 : paiements et réponses SAWALI montrés au DG à sa connexion
+api_router.include_router(niveau_realisation_router)
 api_router.include_router(demandes_sawali_router)   # lot 91 : demandes à SAWALI (numéro, statut, commentaire)
 api_router.include_router(services_web_router)   # lot 90 : services web (super-admin configure, DG rappelé)
 api_router.include_router(payments_router)

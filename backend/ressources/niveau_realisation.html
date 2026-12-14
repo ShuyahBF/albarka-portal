@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ALBARKA — Niveau de réalisation</title>
+<style>
+/* Couleurs de texte et de fond : clair par défaut, sombre si l'appareil le demande */
+:root{--fond:#ffffff;--page:#f5f8f7;--encre:#0b0b0b;--doux:#5b5b5b;--trait:#e7e7e7;--axe:#c2c2c2;--vert:#0F6B4A}
+@media (prefers-color-scheme:dark){:root{--fond:#191919;--page:#0f0f0f;--encre:#f2f2f2;--doux:#a8a8a8;--trait:#303030;--axe:#474747;--vert:#53c556}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--page);color:var(--encre);font-family:"Segoe UI",system-ui,-apple-system,Arial,sans-serif;line-height:1.45}
+main{max-width:940px;margin:0 auto;padding:20px 14px 40px}
+.carte{background:var(--fond);border:1px solid var(--trait);border-radius:12px;padding:20px;margin-bottom:16px}
+.sur{font-size:.75rem;letter-spacing:.16em;text-transform:uppercase;color:var(--vert);font-weight:700}
+h1{font-size:1.3rem;margin:4px 0 14px}
+h2{font-size:1.02rem;margin:0 0 4px}
+.doux{color:var(--doux);font-size:.88rem}
+/* Chiffre principal */
+.hero{display:flex;flex-wrap:wrap;align-items:baseline;gap:10px 16px}
+.hero b{font-size:3.6rem;line-height:1;font-weight:650;font-variant-numeric:tabular-nums}
+/* Barre d'ensemble : blocs séparés par 2 px de fond */
+.ensemble{display:flex;gap:2px;height:28px;margin:16px 0 10px}
+.bloc{border-radius:4px;font-size:.82rem;font-weight:600;padding:0 8px;display:flex;align-items:center;min-width:6px;white-space:nowrap}
+.legende{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:.86rem}
+.cle{display:inline-flex;align-items:center;gap:6px}
+.cle i{width:12px;height:12px;border-radius:3px;display:inline-block}
+/* Barres par section */
+.ligne{display:grid;grid-template-columns:minmax(150px,280px) 1fr 76px;gap:10px;align-items:center;padding:5px 0}
+.nom{font-size:.88rem}
+.piste{border-left:1px solid var(--axe);padding:3px 0}
+.barre{display:flex;gap:2px;height:16px;min-width:8px}
+.seg{border-radius:0}.seg:last-child{border-radius:0 4px 4px 0}
+.seg:hover,.bloc:hover{filter:brightness(1.12)}
+.val{font-size:.86rem;font-variant-numeric:tabular-nums;text-align:right;color:var(--doux)}
+table{border-collapse:collapse;width:100%;font-size:.86rem;margin-top:8px}
+th,td{border-bottom:1px solid var(--trait);padding:6px 8px;text-align:left}
+th.n,td.n{text-align:right;font-variant-numeric:tabular-nums}
+tr.tot td{font-weight:700;border-top:2px solid var(--axe)}
+details summary{cursor:pointer;font-weight:600}
+#bulle{position:fixed;pointer-events:none;background:var(--encre);color:var(--fond);padding:6px 10px;border-radius:6px;font-size:.82rem;display:none;z-index:9;max-width:320px}
+@media (max-width:560px){.ligne{grid-template-columns:1fr 70px}.nom{grid-column:1 / -1}}
+</style></head><body><main>
+<section class="carte">
+  <div class="sur">ALBARKA · version 1.166 · lot 120.14 · 14/12/2026</div>
+  <h1>Niveau de réalisation de la plateforme</h1>
+  <div class="hero"><b>94 %</b><span>des 179 fonctionnalités recensées sont réalisées et en ligne<br><span class="doux">169 en ligne · 10 à débloquer, corriger ou réaliser</span></span></div>
+  <div class="ensemble" role="img" aria-label="Répartition des 179 fonctionnalités par niveau de réalisation"><div class="bloc" style="flex:169 0 0;background:#0aac23;color:#ffffff" data-info="Réalisé et en ligne : 169 fonctionnalités sur 179 (94 %)">94 %</div><div class="bloc" style="flex:4 0 0;background:#fbb315;color:#0b0b0b" data-info="Réalisé, bloqué par un réglage (e-mails) : 4 fonctionnalités sur 179 (2 %)"></div><div class="bloc" style="flex:2 0 0;background:#f18a59;color:#ffffff" data-info="Réalisé en partie (rangement à corriger) : 2 fonctionnalités sur 179 (1 %)"></div><div class="bloc" style="flex:4 0 0;background:#dc3c3d;color:#ffffff" data-info="Pas encore réalisé : 4 fonctionnalités sur 179 (2 %)"></div></div>
+  <div class="legende"><span class="cle"><i style="background:#0aac23"></i>✔ Réalisé et en ligne — <b>169</b></span><span class="cle"><i style="background:#fbb315"></i>⚠ Réalisé, bloqué par un réglage (e-mails) — <b>4</b></span><span class="cle"><i style="background:#f18a59"></i>≈ Réalisé en partie (rangement à corriger) — <b>2</b></span><span class="cle"><i style="background:#dc3c3d"></i>✖ Pas encore réalisé — <b>4</b></span></div>
+</section>
+<section class="carte">
+  <h2>Détail par domaine</h2>
+  <p class="doux">La longueur d'une barre suit le nombre de fonctionnalités du domaine. À droite : fonctionnalités en ligne sur le total.</p>
+  <div class="ligne">
+  <div class="nom">1. Connexion Et Compte</div>
+  <div class="piste"><div class="barre" style="width:42.857142857142854%"><div class="seg" style="flex:11 0 0;background:#0aac23" data-info="Connexion Et Compte — Réalisé et en ligne : 11 sur 12"></div><div class="seg" style="flex:1 0 0;background:#fbb315" data-info="Connexion Et Compte — Réalisé, bloqué par un réglage (e-mails) : 1 sur 12"></div></div></div><div class="val">11 sur 12</div></div>
+<div class="ligne">
+  <div class="nom">2. Clients, Contrats, Contacts Et Personnels</div>
+  <div class="piste"><div class="barre" style="width:100%"><div class="seg" style="flex:28 0 0;background:#0aac23" data-info="Clients, Contrats, Contacts Et Personnels — Réalisé et en ligne : 28 sur 28"></div></div></div><div class="val">28 sur 28</div></div>
+<div class="ligne">
+  <div class="nom">3. Pièces, Documents Et Envois Au Client</div>
+  <div class="piste"><div class="barre" style="width:64.28571428571429%"><div class="seg" style="flex:15 0 0;background:#0aac23" data-info="Pièces, Documents Et Envois Au Client — Réalisé et en ligne : 15 sur 18"></div><div class="seg" style="flex:1 0 0;background:#fbb315" data-info="Pièces, Documents Et Envois Au Client — Réalisé, bloqué par un réglage (e-mails) : 1 sur 18"></div><div class="seg" style="flex:2 0 0;background:#f18a59" data-info="Pièces, Documents Et Envois Au Client — Réalisé en partie (rangement à corriger) : 2 sur 18"></div></div></div><div class="val">15 sur 18</div></div>
+<div class="ligne">
+  <div class="nom">4. Questionnaires / Formulaires</div>
+  <div class="piste"><div class="barre" style="width:46.42857142857143%"><div class="seg" style="flex:11 0 0;background:#0aac23" data-info="Questionnaires / Formulaires — Réalisé et en ligne : 11 sur 13"></div><div class="seg" style="flex:1 0 0;background:#fbb315" data-info="Questionnaires / Formulaires — Réalisé, bloqué par un réglage (e-mails) : 1 sur 13"></div><div class="seg" style="flex:1 0 0;background:#dc3c3d" data-info="Questionnaires / Formulaires — Pas encore réalisé : 1 sur 13"></div></div></div><div class="val">11 sur 13</div></div>
+<div class="ligne">
+  <div class="nom">5. Missions, Demandes, Échéances Et Traitements</div>
+  <div class="piste"><div class="barre" style="width:39.285714285714285%"><div class="seg" style="flex:8 0 0;background:#0aac23" data-info="Missions, Demandes, Échéances Et Traitements — Réalisé et en ligne : 8 sur 11"></div><div class="seg" style="flex:3 0 0;background:#dc3c3d" data-info="Missions, Demandes, Échéances Et Traitements — Pas encore réalisé : 3 sur 11"></div></div></div><div class="val">8 sur 11</div></div>
+<div class="ligne">
+  <div class="nom">6. Paie Et RH</div>
+  <div class="piste"><div class="barre" style="width:46.42857142857143%"><div class="seg" style="flex:13 0 0;background:#0aac23" data-info="Paie Et RH — Réalisé et en ligne : 13 sur 13"></div></div></div><div class="val">13 sur 13</div></div>
+<div class="ligne">
+  <div class="nom">7. Rapports</div>
+  <div class="piste"><div class="barre" style="width:42.857142857142854%"><div class="seg" style="flex:11 0 0;background:#0aac23" data-info="Rapports — Réalisé et en ligne : 11 sur 12"></div><div class="seg" style="flex:1 0 0;background:#fbb315" data-info="Rapports — Réalisé, bloqué par un réglage (e-mails) : 1 sur 12"></div></div></div><div class="val">11 sur 12</div></div>
+<div class="ligne">
+  <div class="nom">8. Caisse, Paiements Et Comptabilité</div>
+  <div class="piste"><div class="barre" style="width:35.714285714285715%"><div class="seg" style="flex:10 0 0;background:#0aac23" data-info="Caisse, Paiements Et Comptabilité — Réalisé et en ligne : 10 sur 10"></div></div></div><div class="val">10 sur 10</div></div>
+<div class="ligne">
+  <div class="nom">9. Communication</div>
+  <div class="piste"><div class="barre" style="width:50%"><div class="seg" style="flex:14 0 0;background:#0aac23" data-info="Communication — Réalisé et en ligne : 14 sur 14"></div></div></div><div class="val">14 sur 14</div></div>
+<div class="ligne">
+  <div class="nom">10. Administration</div>
+  <div class="piste"><div class="barre" style="width:64.28571428571429%"><div class="seg" style="flex:18 0 0;background:#0aac23" data-info="Administration — Réalisé et en ligne : 18 sur 18"></div></div></div><div class="val">18 sur 18</div></div>
+<div class="ligne">
+  <div class="nom">11. Espace Client</div>
+  <div class="piste"><div class="barre" style="width:78.57142857142857%"><div class="seg" style="flex:22 0 0;background:#0aac23" data-info="Espace Client — Réalisé et en ligne : 22 sur 22"></div></div></div><div class="val">22 sur 22</div></div>
+<div class="ligne">
+  <div class="nom">12. Site Public</div>
+  <div class="piste"><div class="barre" style="width:28.571428571428573%"><div class="seg" style="flex:8 0 0;background:#0aac23" data-info="Site Public — Réalisé et en ligne : 8 sur 8"></div></div></div><div class="val">8 sur 8</div></div>
+</section>
+<section class="carte">
+  <h2>Comment lire ces chiffres</h2>
+  <p class="doux">« Réalisé et en ligne » veut dire : écrit et présent dans la version en production. Ce n'est pas encore « vérifié par le cabinet » : c'est la liste de vérification qui le dira. Estimation établie d'après le code et les journaux du serveur, pas d'après un essai écran par écran.</p>
+  <details><summary>Voir les chiffres en tableau</summary>
+  <table><thead><tr><th>Domaine</th><th class="n">En ligne</th><th class="n">Bloqué (e-mails)</th><th class="n">En partie</th><th class="n">Pas réalisé</th><th class="n">Total</th></tr></thead><tbody><tr><td>1. Connexion Et Compte</td><td class="n">11</td><td class="n">1</td><td class="n">0</td><td class="n">0</td><td class="n">12</td></tr><tr><td>2. Clients, Contrats, Contacts Et Personnels</td><td class="n">28</td><td class="n">0</td><td class="n">0</td><td class="n">0</td><td class="n">28</td></tr><tr><td>3. Pièces, Documents Et Envois Au Client</td><td class="n">15</td><td class="n">1</td><td class="n">2</td><td class="n">0</td><td class="n">18</td></tr><tr><td>4. Questionnaires / Formulaires</td><td class="n">11</td><td class="n">1</td><td class="n">0</td><td class="n">1</td><td class="n">13</td></tr><tr><td>5. Missions, Demandes, Échéances Et Traitements</td><td class="n">8</td><td class="n">0</td><td class="n">0</td><td class="n">3</td><td class="n">11</td></tr><tr><td>6. Paie Et RH</td><td class="n">13</td><td class="n">0</td><td class="n">0</td><td class="n">0</td><td class="n">13</td></tr><tr><td>7. Rapports</td><td class="n">11</td><td class="n">1</td><td class="n">0</td><td class="n">0</td><td class="n">12</td></tr><tr><td>8. Caisse, Paiements Et Comptabilité</td><td class="n">10</td><td class="n">0</td><td class="n">0</td><td class="n">0</td><td class="n">10</td></tr><tr><td>9. Communication</td><td class="n">14</td><td class="n">0</td><td class="n">0</td><td class="n">0</td><td class="n">14</td></tr><tr><td>10. Administration</td><td class="n">18</td><td class="n">0</td><td class="n">0</td><td class="n">0</td><td class="n">18</td></tr><tr><td>11. Espace Client</td><td class="n">22</td><td class="n">0</td><td class="n">0</td><td class="n">0</td><td class="n">22</td></tr><tr><td>12. Site Public</td><td class="n">8</td><td class="n">0</td><td class="n">0</td><td class="n">0</td><td class="n">8</td></tr><tr class="tot"><td>Ensemble</td><td class="n">169</td><td class="n">4</td><td class="n">2</td><td class="n">4</td><td class="n">179</td></tr></tbody></table></details>
+</section>
+</main><div id="bulle"></div>
+<script>
+// Bulle d'information au survol (ou au toucher) d'un segment
+const bulle = document.getElementById('bulle');
+document.addEventListener('pointermove', e => {
+  const cible = e.target.closest('[data-info]');
+  if (!cible) { bulle.style.display = 'none'; return; }
+  bulle.textContent = cible.dataset.info; bulle.style.display = 'block';
+  bulle.style.left = Math.min(e.clientX + 12, innerWidth - bulle.offsetWidth - 8) + 'px';
+  bulle.style.top = (e.clientY + 14) + 'px';
+});
+</script></body></html>
