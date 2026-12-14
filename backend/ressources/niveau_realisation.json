@@ -5,87 +5,1222 @@
  "sections": [
   {
    "nom": "Connexion Et Compte",
-   "en_ligne": 11,
-   "bloque": 1,
-   "en_partie": 0,
-   "absent": 0
+   "sous": [
+    {
+     "numero": "1.1",
+     "titre": "Connexion",
+     "points": [
+      {
+       "numero": "1.1.1",
+       "libelle": "Connexion par code reçu par e-mail",
+       "niveau": "bloque"
+      },
+      {
+       "numero": "1.1.2",
+       "libelle": "Connexion par code PIN envoyé par WhatsApp",
+       "niveau": "en_ligne"
+      },
+      {
+       "numero": "1.1.3",
+       "libelle": "Connexion par empreinte digitale / clé d'accès",
+       "niveau": "en_ligne"
+      },
+      {
+       "numero": "1.1.4",
+       "libelle": "Déconnexion",
+       "niveau": "en_ligne"
+      },
+      {
+       "numero": "1.1.5",
+       "libelle": "Version et date de déploiement affichées",
+       "niveau": "en_ligne"
+      }
+     ]
+    },
+    {
+     "numero": "1.2",
+     "titre": "Mon Compte",
+     "points": [
+      {
+       "numero": "1.2.1",
+       "libelle": "Consulter et modifier mes informations",
+       "niveau": "en_ligne"
+      },
+      {
+       "numero": "1.2.2",
+       "libelle": "Changer mon code PIN ou mon empreinte",
+       "niveau": "en_ligne"
+      },
+      {
+       "numero": "1.2.3",
+       "libelle": "Notifications sur l'appareil (son, alerte)",
+       "niveau": "en_ligne"
+      }
+     ]
+    },
+    {
+     "numero": "1.3",
+     "titre": "Menu",
+     "points": [
+      {
+       "numero": "1.3.1",
+       "libelle": "Menu complet selon mon rôle",
+       "niveau": "en_ligne"
+      },
+      {
+       "numero": "1.3.2",
+       "libelle": "Étoile sur les options récentes",
+       "niveau": "en_ligne"
+      },
+      {
+       "numero": "1.3.3",
+       "libelle": "Pastilles de messages non lus (WhatsApp, Diffusion)",
+       "niveau": "en_ligne"
+      },
+      {
+       "numero": "1.3.4",
+       "libelle": "Bandeau « nouvelle version » et bouton Actualiser",
+       "niveau": "en_ligne"
+      }
+     ]
+    }
+   ]
   },
   {
    "nom": "Clients, Contrats, Contacts Et Personnels",
-   "en_ligne": 28,
-   "bloque": 0,
-   "en_partie": 0,
-   "absent": 0
+   "sous": [
+    {
+     "numero": "2.1",
+     "titre": "Tableau De Bord",
+     "points": [
+      {
+       "numero": "2.1.1",
+       "libelle": "Indicateurs du tableau de bord affichés et exacts",
+       "niveau": "en_ligne"
+      },
+      {
+       "numero": "2.1.2",
+       "libelle": "Information du DG à sa connexion",
+       "niveau": "en_ligne"
+      }
+     ]
+    },
+    {
+     "numero": "2.2",
+     "titre": "Clients",
+     "points": [
+      {
+       "numero": "2.2.1",
+       "libelle": "Liste, recherche et tri des clients",
+       "niveau": "en_ligne"
+      },
+      {
+       "numero": "2.2.2",
+       "libelle": "Créer un client",
+       "niveau": "en_ligne"
+      },
+      {
+       "numero": "2.2.3",
+       "libelle": "Modifier un client (IFU, RCCM, CNSS…)",
+       "niveau": "en_ligne"
+      },
+      {
+       "numero": "2.2.4",
+       "libelle": "Code PIN de connexion par WhatsApp pour un client",
+       "niveau": "en_ligne"
+      },
+      {
+       "numero": "2.2.5",
+       "libelle": "Fiche client : onglet Rapports",
+       "niveau": "en_ligne"
+      },
+      {
+       "numero": "2.2.6",
+       "libelle": "Fiche client : onglet Contacts",
+       "niveau": "en_ligne"
+      },
+      {
+       "numero": "2.2.7",
+       "libelle": "Fiche client : onglet Pièces",
+       "niveau": "en_ligne"
+      },
+      {
+       "numero": "2.2.8",
+       "libelle": "Fiche client : onglet Missions",
+       "niveau": "en_ligne"
+      },
+      {
+       "numero": "2.2.9",
+       "libelle": "Fiche client : onglet Échéances",
+       "niveau": "en_ligne"
+      },
+      {
+       "numero": "2.2.10",
+       "libelle": "Fiche client : onglet Historique Des Contrats",
+       "niveau": "en_ligne"
+      },
+      {
+       "numero": "2.2.11",
+       "libelle": "Fiche client : onglet Espace Client",
+       "niveau": "en_ligne"
+      }
+     ]
+    },
+    {
+     "numero": "2.3",
+     "titre": "Contrats Clients",
+     "points": [
+      {
+       "numero": "2.3.1",
+       "libelle": "Créer et modifier un contrat",
+       "niveau": "en_ligne"
+      },
+      {
+       "numero": "2.3.2",
+       "libelle": "Statuts du contrat (en cours, suspendu, terminé, annulé)",
+       "niveau": "en_ligne"
+      },
+      {
+       "numero": "2.3.3",
+       "libelle": "Document du contrat joint et consultable",
+       "niveau": "en_ligne"
+      },
+      {
+       "numero": "2.3.4",
+       "libelle": "Accès du client bloqué sans contrat actif / suspension",
+       "niveau": "en_ligne"
+      }
+     ]
+    },
+    {
+     "numero": "2.4",
+     "titre": "Gestion Des Contacts",
+     "points": [
+      {
+       "numero": "2.4.1",
+       "libelle": "Créer, modifier, supprimer un contact",
+       "niveau": "en_ligne"
+      },
+      {
+       "numero": "2.4.2",
+       "libelle": "Importer des contacts (CSV / Excel)",
+       "niveau": "en_ligne"
+      },
+      {
+       "numero": "2.4.3",
+       "libelle": "Définir le contact principal",
+       "niveau": "en_ligne"
+      },
+      {
+       "numero": "2.4.4",
+       "libelle": "Accès d'un contact au portail (fonction, date de fin, révocation)",
+       "niveau": "en_ligne"
+      },
+      {
+       "numero": "2.4.5",
+       "libelle": "Groupes de contacts",
+       "niveau": "en_ligne"
+      },
+      {
+       "numero": "2.4.6",
+       "libelle": "Parcours (journal des contacts)",
+       "niveau": "en_ligne"
+      },
+      {
+       "numero": "2.4.7",
+       "libelle": "Fonctions des contacts",
+       "niveau": "en_ligne"
+      }
+     ]
+    },
+    {
+     "numero": "2.5",
+     "titre": "Personnels",
+     "points": [
+      {
+       "numero": "2.5.1",
+       "libelle": "Créer et modifier un collaborateur",
+       "niveau": "en_ligne"
+      },
+      {
+       "numero": "2.5.2",
+       "libelle": "Attribuer les rôles",
+       "niveau": "en_ligne"
+      },
+      {
+       "numero": "2.5.3",
+       "libelle": "Code PIN WhatsApp d'un collaborateur",
+       "niveau": "en_ligne"
+      },
+      {
+       "numero": "2.5.4",
+       "libelle": "Tâches du personnel",
+       "niveau": "en_ligne"
+      }
+     ]
+    }
+   ]
   },
   {
    "nom": "Pièces, Documents Et Envois Au Client",
-   "en_ligne": 15,
-   "bloque": 1,
-   "en_partie": 2,
-   "absent": 0
+   "sous": [
+    {
+     "numero": "3.1",
+     "titre": "Pièces",
+     "points": [
+      {
+       "numero": "3.1.1",
+       "libelle": "Déposer une pièce pour un client",
+       "niveau": "en_ligne"
+      },
+      {
+       "numero": "3.1.2",
+       "libelle": "Analyse automatique de la pièce (IA)",
+       "niveau": "en_ligne"
+      },
+      {
+       "numero": "3.1.3",
+       "libelle": "Télécharger une pièce",
+       "niveau": "en_ligne"
+      },
+      {
+       "numero": "3.1.4",
+       "libelle": "Envoyer une pièce par e-mail",
+       "niveau": "bloque"
+      },
+      {
+       "numero": "3.1.5",
+       "libelle": "Envoyer une pièce par WhatsApp",
+       "niveau": "en_ligne"
+      },
+      {
+       "numero": "3.1.6",
+       "libelle": "Supprimer une pièce",
+       "niveau": "en_ligne"
+      }
+     ]
+    },
+    {
+     "numero": "3.2",
+     "titre": "Dépôt Espace Client",
+     "points": [
+      {
+       "numero": "3.2.1",
+       "libelle": "Déposer un document pour un client en choisissant sa catégorie",
+       "niveau": "en_ligne"
+      },
+      {
+       "numero": "3.2.2",
+       "libelle": "Dépôt du même document pour plusieurs clients",
+       "niveau": "en_ligne"
+      },
+      {
+       "numero": "3.2.3",
+       "libelle": "Le client est prévenu du dépôt (e-mail / WhatsApp)",
+       "niveau": "en_ligne"
+      },
+      {
+       "numero": "3.2.4",
+       "libelle": "Un RAPPORT envoyé arrive dans « Rapports » du client",
+       "niveau": "en_ligne"
+      },
+      {
+       "numero": "3.2.5",
+       "libelle": "Une DÉCLARATION envoyée arrive dans « Fiscalité » du client",
+       "niveau": "en_partie"
+      },
+      {
+       "numero": "3.2.6",
+       "libelle": "Un AVIS / ORDRE DE MISSION envoyé arrive dans « Ordres De Mission » du client",
+       "niveau": "en_ligne"
+      },
+      {
+       "numero": "3.2.7",
+       "libelle": "Une AUTRE PIÈCE envoyée arrive dans « Documents » du client",
+       "niveau": "en_partie"
+      },
+      {
+       "numero": "3.2.8",
+       "libelle": "Une facture, un reçu ou un proforma arrive dans « Factures » du client",
+       "niveau": "en_ligne"
+      }
+     ]
+    },
+    {
+     "numero": "3.3",
+     "titre": "Documents Et Modèles",
+     "points": [
+      {
+       "numero": "3.3.1",
+       "libelle": "Créer et modifier un modèle de document",
+       "niveau": "en_ligne"
+      },
+      {
+       "numero": "3.3.2",
+       "libelle": "Générer un document à partir d'un modèle",
+       "niveau": "en_ligne"
+      }
+     ]
+    },
+    {
+     "numero": "3.4",
+     "titre": "Archives",
+     "points": [
+      {
+       "numero": "3.4.1",
+       "libelle": "Consulter et rechercher dans les archives",
+       "niveau": "en_ligne"
+      },
+      {
+       "numero": "3.4.2",
+       "libelle": "Ajouter une archive (étiquettes, catégorie)",
+       "niveau": "en_ligne"
+      }
+     ]
+    }
+   ]
   },
   {
    "nom": "Questionnaires / Formulaires",
-   "en_ligne": 11,
-   "bloque": 1,
-   "en_partie": 0,
-   "absent": 1
+   "sous": [
+    {
+     "numero": "4.1",
+     "titre": "Bibliothèque",
+     "points": [
+      {
+       "numero": "4.1.1",
+       "libelle": "Créer un questionnaire (constructeur)",
+       "niveau": "en_ligne"
+      },
+      {
+       "numero": "4.1.2",
+       "libelle": "Partir d'un modèle de questionnaire",
+       "niveau": "en_ligne"
+      },
+      {
+       "numero": "4.1.3",
+       "libelle": "Modifier ou dupliquer un questionnaire",
+       "niveau": "en_ligne"
+      }
+     ]
+    },
+    {
+     "numero": "4.2",
+     "titre": "Envoi",
+     "points": [
+      {
+       "numero": "4.2.1",
+       "libelle": "Envoyer un questionnaire à un client",
+       "niveau": "en_ligne"
+      },
+      {
+       "numero": "4.2.2",
+       "libelle": "Envoi du questionnaire par e-mail",
+       "niveau": "bloque"
+      },
+      {
+       "numero": "4.2.3",
+       "libelle": "Envoi du questionnaire par WhatsApp",
+       "niveau": "en_ligne"
+      },
+      {
+       "numero": "4.2.4",
+       "libelle": "Lien public du questionnaire",
+       "niveau": "en_ligne"
+      },
+      {
+       "numero": "4.2.5",
+       "libelle": "Relancer un client qui n'a pas répondu",
+       "niveau": "en_ligne"
+      },
+      {
+       "numero": "4.2.6",
+       "libelle": "Joindre l'état des salaires en annexe du questionnaire",
+       "niveau": "absent"
+      }
+     ]
+    },
+    {
+     "numero": "4.3",
+     "titre": "Réponses",
+     "points": [
+      {
+       "numero": "4.3.1",
+       "libelle": "Réception et consultation des réponses",
+       "niveau": "en_ligne"
+      },
+      {
+       "numero": "4.3.2",
+       "libelle": "Réponse en PDF",
+       "niveau": "en_ligne"
+      },
+      {
+       "numero": "4.3.3",
+       "libelle": "Statistiques des réponses",
+       "niveau": "en_ligne"
+      },
+      {
+       "numero": "4.3.4",
+       "libelle": "Retour au client sur ses réponses",
+       "niveau": "en_ligne"
+      }
+     ]
+    }
+   ]
   },
   {
    "nom": "Missions, Demandes, Échéances Et Traitements",
-   "en_ligne": 8,
-   "bloque": 0,
-   "en_partie": 0,
-   "absent": 3
+   "sous": [
+    {
+     "numero": "5.1",
+     "titre": "Missions",
+     "points": [
+      {
+       "numero": "5.1.1",
+       "libelle": "Créer et suivre une mission",
+       "niveau": "en_ligne"
+      },
+      {
+       "numero": "5.1.2",
+       "libelle": "Établir l'ordre de mission",
+       "niveau": "en_ligne"
+      }
+     ]
+    },
+    {
+     "numero": "5.2",
+     "titre": "Demandes De Services",
+     "points": [
+      {
+       "numero": "5.2.1",
+       "libelle": "Réception d'une demande d'un client",
+       "niveau": "en_ligne"
+      },
+      {
+       "numero": "5.2.2",
+       "libelle": "Statuts et durée de traitement",
+       "niveau": "en_ligne"
+      },
+      {
+       "numero": "5.2.3",
+       "libelle": "Pièces jointes et message vocal de la demande",
+       "niveau": "en_ligne"
+      },
+      {
+       "numero": "5.2.4",
+       "libelle": "Planning (Gantt) des demandes",
+       "niveau": "en_ligne"
+      }
+     ]
+    },
+    {
+     "numero": "5.3",
+     "titre": "Échéances Fiscales",
+     "points": [
+      {
+       "numero": "5.3.1",
+       "libelle": "Créer et modifier une échéance",
+       "niveau": "en_ligne"
+      },
+      {
+       "numero": "5.3.2",
+       "libelle": "Rappels d'échéance envoyés au client",
+       "niveau": "en_ligne"
+      }
+     ]
+    },
+    {
+     "numero": "5.4",
+     "titre": "Traitements",
+     "points": [
+      {
+       "numero": "5.4.1",
+       "libelle": "Traitement Fiscal",
+       "niveau": "absent"
+      },
+      {
+       "numero": "5.4.2",
+       "libelle": "Traitement Comptable",
+       "niveau": "absent"
+      },
+      {
+       "numero": "5.4.3",
+       "libelle": "Traitement RH",
+       "niveau": "absent"
+      }
+     ]
+    }
+   ]
   },
   {
    "nom": "Paie Et RH",
-   "en_ligne": 13,
-   "bloque": 0,
-   "en_partie": 0,
-   "absent": 0
+   "sous": [
+    {
+     "numero": "6.1",
+     "titre": "Salariés",
+     "points": [
+      {
+       "numero": "6.1.1",
+       "libelle": "Créer et modifier un salarié",
+       "niveau": "en_ligne"
+      },
+      {
+       "numero": "6.1.2",
+       "libelle": "Catégorie, échelon, primes et indemnités",
+       "niveau": "en_ligne"
+      }
+     ]
+    },
+    {
+     "numero": "6.2",
+     "titre": "Bulletins De Paie",
+     "points": [
+      {
+       "numero": "6.2.1",
+       "libelle": "Calculer les bulletins du mois",
+       "niveau": "en_ligne"
+      },
+      {
+       "numero": "6.2.2",
+       "libelle": "Bulletin en PDF",
+       "niveau": "en_ligne"
+      },
+      {
+       "numero": "6.2.3",
+       "libelle": "Statut du bulletin",
+       "niveau": "en_ligne"
+      },
+      {
+       "numero": "6.2.4",
+       "libelle": "Envoyer la paie au responsable du client",
+       "niveau": "en_ligne"
+      }
+     ]
+    },
+    {
+     "numero": "6.3",
+     "titre": "États De Paie",
+     "points": [
+      {
+       "numero": "6.3.1",
+       "libelle": "Livre de paie",
+       "niveau": "en_ligne"
+      },
+      {
+       "numero": "6.3.2",
+       "libelle": "Tableau de paie (état des salaires)",
+       "niveau": "en_ligne"
+      }
+     ]
+    },
+    {
+     "numero": "6.4",
+     "titre": "Déclarations",
+     "points": [
+      {
+       "numero": "6.4.1",
+       "libelle": "CNSS : BTN (bordereau nominatif)",
+       "niveau": "en_ligne"
+      },
+      {
+       "numero": "6.4.2",
+       "libelle": "CNSS : DECLARATION (récapitulatif)",
+       "niveau": "en_ligne"
+      },
+      {
+       "numero": "6.4.3",
+       "libelle": "Retenues SND / SFED / CENAMU",
+       "niveau": "en_ligne"
+      }
+     ]
+    },
+    {
+     "numero": "6.5",
+     "titre": "Paramètres De Paie",
+     "points": [
+      {
+       "numero": "6.5.1",
+       "libelle": "Modifier les taux et barèmes",
+       "niveau": "en_ligne"
+      },
+      {
+       "numero": "6.5.2",
+       "libelle": "Anciens bulletins consultables",
+       "niveau": "en_ligne"
+      }
+     ]
+    }
+   ]
   },
   {
    "nom": "Rapports",
-   "en_ligne": 11,
-   "bloque": 1,
-   "en_partie": 0,
-   "absent": 0
+   "sous": [
+    {
+     "numero": "7.1",
+     "titre": "Rapports Client",
+     "points": [
+      {
+       "numero": "7.1.1",
+       "libelle": "Générer un rapport",
+       "niveau": "en_ligne"
+      },
+      {
+       "numero": "7.1.2",
+       "libelle": "Signer un rapport (signature électronique)",
+       "niveau": "en_ligne"
+      },
+      {
+       "numero": "7.1.3",
+       "libelle": "Télécharger un rapport",
+       "niveau": "en_ligne"
+      },
+      {
+       "numero": "7.1.4",
+       "libelle": "Envoyer un rapport par e-mail",
+       "niveau": "bloque"
+      },
+      {
+       "numero": "7.1.5",
+       "libelle": "Envoyer un rapport par WhatsApp",
+       "niveau": "en_ligne"
+      },
+      {
+       "numero": "7.1.6",
+       "libelle": "Supprimer un rapport",
+       "niveau": "en_ligne"
+      }
+     ]
+    },
+    {
+     "numero": "7.2",
+     "titre": "Modèles Et Journaux",
+     "points": [
+      {
+       "numero": "7.2.1",
+       "libelle": "Modèles de rapports",
+       "niveau": "en_ligne"
+      },
+      {
+       "numero": "7.2.2",
+       "libelle": "Journal des signatures",
+       "niveau": "en_ligne"
+      },
+      {
+       "numero": "7.2.3",
+       "libelle": "Journal des envois WhatsApp (et nouvel essai)",
+       "niveau": "en_ligne"
+      },
+      {
+       "numero": "7.2.4",
+       "libelle": "Envois WhatsApp programmés",
+       "niveau": "en_ligne"
+      }
+     ]
+    },
+    {
+     "numero": "7.3",
+     "titre": "Rapports En Masse",
+     "points": [
+      {
+       "numero": "7.3.1",
+       "libelle": "Générer les rapports de tous les clients",
+       "niveau": "en_ligne"
+      },
+      {
+       "numero": "7.3.2",
+       "libelle": "Rapport trimestriel",
+       "niveau": "en_ligne"
+      }
+     ]
+    }
+   ]
   },
   {
    "nom": "Caisse, Paiements Et Comptabilité",
-   "en_ligne": 10,
-   "bloque": 0,
-   "en_partie": 0,
-   "absent": 0
+   "sous": [
+    {
+     "numero": "8.1",
+     "titre": "Caisse",
+     "points": [
+      {
+       "numero": "8.1.1",
+       "libelle": "Créer une facture, un reçu, un proforma",
+       "niveau": "en_ligne"
+      },
+      {
+       "numero": "8.1.2",
+       "libelle": "Numéro manuel de la facture",
+       "niveau": "en_ligne"
+      },
+      {
+       "numero": "8.1.3",
+       "libelle": "Facture en PDF",
+       "niveau": "en_ligne"
+      },
+      {
+       "numero": "8.1.4",
+       "libelle": "Envoyer la facture par WhatsApp",
+       "niveau": "en_ligne"
+      },
+      {
+       "numero": "8.1.5",
+       "libelle": "Enregistrer un encaissement",
+       "niveau": "en_ligne"
+      },
+      {
+       "numero": "8.1.6",
+       "libelle": "PI-SPI",
+       "niveau": "en_ligne"
+      }
+     ]
+    },
+    {
+     "numero": "8.2",
+     "titre": "Paiements",
+     "points": [
+      {
+       "numero": "8.2.1",
+       "libelle": "Suivi des paiements",
+       "niveau": "en_ligne"
+      }
+     ]
+    },
+    {
+     "numero": "8.3",
+     "titre": "Comptabilité OHADA",
+     "points": [
+      {
+       "numero": "8.3.1",
+       "libelle": "Écritures (saisie, validation)",
+       "niveau": "en_ligne"
+      },
+      {
+       "numero": "8.3.2",
+       "libelle": "Plan comptable",
+       "niveau": "en_ligne"
+      },
+      {
+       "numero": "8.3.3",
+       "libelle": "Balance",
+       "niveau": "en_ligne"
+      }
+     ]
+    }
+   ]
   },
   {
    "nom": "Communication",
-   "en_ligne": 14,
-   "bloque": 0,
-   "en_partie": 0,
-   "absent": 0
+   "sous": [
+    {
+     "numero": "9.1",
+     "titre": "WhatsApp",
+     "points": [
+      {
+       "numero": "9.1.1",
+       "libelle": "Recevoir et lire les conversations",
+       "niveau": "en_ligne"
+      },
+      {
+       "numero": "9.1.2",
+       "libelle": "Répondre à un message",
+       "niveau": "en_ligne"
+      },
+      {
+       "numero": "9.1.3",
+       "libelle": "Joindre un document ou une image",
+       "niveau": "en_ligne"
+      },
+      {
+       "numero": "9.1.4",
+       "libelle": "Réponses rapides",
+       "niveau": "en_ligne"
+      },
+      {
+       "numero": "9.1.5",
+       "libelle": "Étiquettes de conversation",
+       "niveau": "en_ligne"
+      },
+      {
+       "numero": "9.1.6",
+       "libelle": "Statistiques WhatsApp",
+       "niveau": "en_ligne"
+      }
+     ]
+    },
+    {
+     "numero": "9.2",
+     "titre": "Diffusion",
+     "points": [
+      {
+       "numero": "9.2.1",
+       "libelle": "Envoyer un message à plusieurs clients (e-mail / WhatsApp)",
+       "niveau": "en_ligne"
+      },
+      {
+       "numero": "9.2.2",
+       "libelle": "Suivi de la diffusion",
+       "niveau": "en_ligne"
+      }
+     ]
+    },
+    {
+     "numero": "9.3",
+     "titre": "Chat Interne (Bulle)",
+     "points": [
+      {
+       "numero": "9.3.1",
+       "libelle": "Envoyer et recevoir un message",
+       "niveau": "en_ligne"
+      },
+      {
+       "numero": "9.3.2",
+       "libelle": "Note vocale",
+       "niveau": "en_ligne"
+      },
+      {
+       "numero": "9.3.3",
+       "libelle": "Photo",
+       "niveau": "en_ligne"
+      },
+      {
+       "numero": "9.3.4",
+       "libelle": "Recherche dans les messages",
+       "niveau": "en_ligne"
+      }
+     ]
+    },
+    {
+     "numero": "9.4",
+     "titre": "Infos Et Formations",
+     "points": [
+      {
+       "numero": "9.4.1",
+       "libelle": "Publier une info",
+       "niveau": "en_ligne"
+      },
+      {
+       "numero": "9.4.2",
+       "libelle": "Publier une formation / leçon",
+       "niveau": "en_ligne"
+      }
+     ]
+    }
+   ]
   },
   {
    "nom": "Administration",
-   "en_ligne": 18,
-   "bloque": 0,
-   "en_partie": 0,
-   "absent": 0
+   "sous": [
+    {
+     "numero": "10.1",
+     "titre": "Paramètres",
+     "points": [
+      {
+       "numero": "10.1.1",
+       "libelle": "Onglet Cabinet",
+       "niveau": "en_ligne"
+      },
+      {
+       "numero": "10.1.2",
+       "libelle": "Onglet WhatsApp",
+       "niveau": "en_ligne"
+      },
+      {
+       "numero": "10.1.3",
+       "libelle": "Onglet Notifications",
+       "niveau": "en_ligne"
+      },
+      {
+       "numero": "10.1.4",
+       "libelle": "Onglet Rapports",
+       "niveau": "en_ligne"
+      },
+      {
+       "numero": "10.1.5",
+       "libelle": "Onglet Identité Visuelle (logo, en-tête)",
+       "niveau": "en_ligne"
+      },
+      {
+       "numero": "10.1.6",
+       "libelle": "Onglet Documents",
+       "niveau": "en_ligne"
+      },
+      {
+       "numero": "10.1.7",
+       "libelle": "Onglet Signature",
+       "niveau": "en_ligne"
+      },
+      {
+       "numero": "10.1.8",
+       "libelle": "Onglet Paiements",
+       "niveau": "en_ligne"
+      },
+      {
+       "numero": "10.1.9",
+       "libelle": "Onglet Accès Du Personnel",
+       "niveau": "en_ligne"
+      },
+      {
+       "numero": "10.1.10",
+       "libelle": "Onglet Accès Du Client",
+       "niveau": "en_ligne"
+      },
+      {
+       "numero": "10.1.11",
+       "libelle": "Onglet Services Web",
+       "niveau": "en_ligne"
+      },
+      {
+       "numero": "10.1.12",
+       "libelle": "Onglet Alerte Et Maintenance",
+       "niveau": "en_ligne"
+      }
+     ]
+    },
+    {
+     "numero": "10.2",
+     "titre": "Suivi Et Sécurité",
+     "points": [
+      {
+       "numero": "10.2.1",
+       "libelle": "Journal plateforme",
+       "niveau": "en_ligne"
+      },
+      {
+       "numero": "10.2.2",
+       "libelle": "Sauvegardes",
+       "niveau": "en_ligne"
+      },
+      {
+       "numero": "10.2.3",
+       "libelle": "Empreintes digitales",
+       "niveau": "en_ligne"
+      }
+     ]
+    },
+    {
+     "numero": "10.3",
+     "titre": "Outils Et Services",
+     "points": [
+      {
+       "numero": "10.3.1",
+       "libelle": "Outils Numériques (téléchargements)",
+       "niveau": "en_ligne"
+      },
+      {
+       "numero": "10.3.2",
+       "libelle": "Mes Services Web (échéances, reçus)",
+       "niveau": "en_ligne"
+      },
+      {
+       "numero": "10.3.3",
+       "libelle": "Demandes À SAWALI",
+       "niveau": "en_ligne"
+      }
+     ]
+    }
+   ]
   },
   {
    "nom": "Espace Client",
-   "en_ligne": 22,
-   "bloque": 0,
-   "en_partie": 0,
-   "absent": 0
+   "sous": [
+    {
+     "numero": "11.1",
+     "titre": "Accueil",
+     "points": [
+      {
+       "numero": "11.1.1",
+       "libelle": "Tableaux de bord (synthèses mensuelles)",
+       "niveau": "en_ligne"
+      }
+     ]
+    },
+    {
+     "numero": "11.2",
+     "titre": "Échanges Avec Le Cabinet",
+     "points": [
+      {
+       "numero": "11.2.1",
+       "libelle": "Questionnaires : remplir et envoyer",
+       "niveau": "en_ligne"
+      },
+      {
+       "numero": "11.2.2",
+       "libelle": "Questionnaires : brouillon repris plus tard",
+       "niveau": "en_ligne"
+      },
+      {
+       "numero": "11.2.3",
+       "libelle": "Questionnaires : déjà répondus consultables",
+       "niveau": "en_ligne"
+      },
+      {
+       "numero": "11.2.4",
+       "libelle": "Demande de services (texte, voix, pièces jointes)",
+       "niveau": "en_ligne"
+      },
+      {
+       "numero": "11.2.5",
+       "libelle": "Chat avec le cabinet (bulle)",
+       "niveau": "en_ligne"
+      }
+     ]
+    },
+    {
+     "numero": "11.3",
+     "titre": "Documents Reçus Du Cabinet",
+     "points": [
+      {
+       "numero": "11.3.1",
+       "libelle": "Rapports",
+       "niveau": "en_ligne"
+      },
+      {
+       "numero": "11.3.2",
+       "libelle": "Ordres De Mission",
+       "niveau": "en_ligne"
+      },
+      {
+       "numero": "11.3.3",
+       "libelle": "Factures",
+       "niveau": "en_ligne"
+      },
+      {
+       "numero": "11.3.4",
+       "libelle": "Documents",
+       "niveau": "en_ligne"
+      },
+      {
+       "numero": "11.3.5",
+       "libelle": "Fiscalité : déclarations déposées",
+       "niveau": "en_ligne"
+      },
+      {
+       "numero": "11.3.6",
+       "libelle": "Comptabilité : balance et documents",
+       "niveau": "en_ligne"
+      },
+      {
+       "numero": "11.3.7",
+       "libelle": "Ressources Humaines : bulletins de paie",
+       "niveau": "en_ligne"
+      },
+      {
+       "numero": "11.3.8",
+       "libelle": "Ressources Humaines : déclarations CNSS",
+       "niveau": "en_ligne"
+      }
+     ]
+    },
+    {
+     "numero": "11.4",
+     "titre": "Suivi",
+     "points": [
+      {
+       "numero": "11.4.1",
+       "libelle": "Missions",
+       "niveau": "en_ligne"
+      },
+      {
+       "numero": "11.4.2",
+       "libelle": "Échéances",
+       "niveau": "en_ligne"
+      },
+      {
+       "numero": "11.4.3",
+       "libelle": "Historique",
+       "niveau": "en_ligne"
+      },
+      {
+       "numero": "11.4.4",
+       "libelle": "Mon Contrat",
+       "niveau": "en_ligne"
+      }
+     ]
+    },
+    {
+     "numero": "11.5",
+     "titre": "Dépôt Et Divers",
+     "points": [
+      {
+       "numero": "11.5.1",
+       "libelle": "Déposer une pièce au cabinet",
+       "niveau": "en_ligne"
+      },
+      {
+       "numero": "11.5.2",
+       "libelle": "Infos",
+       "niveau": "en_ligne"
+      },
+      {
+       "numero": "11.5.3",
+       "libelle": "Formations",
+       "niveau": "en_ligne"
+      },
+      {
+       "numero": "11.5.4",
+       "libelle": "Outils Numériques",
+       "niveau": "en_ligne"
+      }
+     ]
+    }
+   ]
   },
   {
    "nom": "Site Public",
-   "en_ligne": 8,
-   "bloque": 0,
-   "en_partie": 0,
-   "absent": 0
+   "sous": [
+    {
+     "numero": "12.1",
+     "titre": "Pages",
+     "points": [
+      {
+       "numero": "12.1.1",
+       "libelle": "Page d'accueil",
+       "niveau": "en_ligne"
+      },
+      {
+       "numero": "12.1.2",
+       "libelle": "Missions / services",
+       "niveau": "en_ligne"
+      },
+      {
+       "numero": "12.1.3",
+       "libelle": "Contact",
+       "niveau": "en_ligne"
+      },
+      {
+       "numero": "12.1.4",
+       "libelle": "Demande de service",
+       "niveau": "en_ligne"
+      },
+      {
+       "numero": "12.1.5",
+       "libelle": "Bouton WhatsApp",
+       "niveau": "en_ligne"
+      }
+     ]
+    },
+    {
+     "numero": "12.2",
+     "titre": "Liens Reçus",
+     "points": [
+      {
+       "numero": "12.2.1",
+       "libelle": "Remplir un questionnaire par lien",
+       "niveau": "en_ligne"
+      },
+      {
+       "numero": "12.2.2",
+       "libelle": "Vérifier un document signé",
+       "niveau": "en_ligne"
+      },
+      {
+       "numero": "12.2.3",
+       "libelle": "Confidentialité, conditions, suppression des données",
+       "niveau": "en_ligne"
+      }
+     ]
+    }
+   ]
   }
  ]
 }

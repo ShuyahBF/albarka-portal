@@ -102,8 +102,12 @@
 - **Outils et scripts livrés** : compte rendu concis (ce que fait l'outil, pas le détail de l'implémentation) pour garder une vue d'ensemble.
 - **Charte graphique de CE dépôt** (ne jamais reprendre celle d'une autre plateforme, par exemple GeMAO : graphite / blanc / orange) : variables CSS du thème (`frontend/src/index.css` : `--primary`, `--secondary`, `--accent`, `--background`, `--foreground`, `--border`, `--radius`) exposées par `frontend/tailwind.config.js` (`bg-primary`, `text-foreground`, `rounded-lg`…) ; composants du dossier `components/ui` à réutiliser ; mode sombre par la classe `dark`. Aucune couleur écrite à la main. ALBARKA n'a pas de ligne de totaux sous ses tableaux (règle 25) : cette règle ne change rien à ce point.
 
-## Niveau de réalisation dans « Demandes à SAWALI » (lot 121, propriétaire 14/12/2026)
+## Niveau de réalisation et liste de vérification dans « Demandes à SAWALI » (lots 121-122, propriétaire 14/12/2026)
 - En haut de la page « Demandes à SAWALI » (DG, Direction, Secrétariat, super-admin : mêmes droits que la page), bloc « Niveau de réalisation de la plateforme » :
-  graphique par domaine (`frontend/src/components/NiveauRealisation.jsx`, logique pure `lib/niveauRealisation.js`), boutons « Actualiser », « Ouvrir la page HTML », « Télécharger ».
-- Serveur : `backend/albarka_niveau_realisation.py` (`GET /api/demandes-sawali/niveau-realisation` et `…/page`), jamais public. L'état des lieux est daté et vit dans
-  `backend/ressources/niveau_realisation.json` et `niveau_realisation.html` : les deux fichiers se remplacent ENSEMBLE (test `tests/test_lot121_niveau_realisation.py`).
+  graphique par domaine (`frontend/src/components/NiveauRealisation.jsx`, logique pure `lib/niveauRealisation.js`), « Actualiser », page HTML du graphique et
+  LISTE DE VÉRIFICATION à ouvrir ou télécharger. Serveur : `backend/albarka_niveau_realisation.py` (`/api/demandes-sawali/niveau-realisation`, `…/page`, `/liste-verification/page`), jamais public.
+- RÉFÉRENTIEL : `backend/ressources/niveau_realisation.json` (179 points numérotés 1.1.1 avec leur niveau estimé : en_ligne, bloque, en_partie, absent) ; gabarit de la page
+  `niveau_realisation.html` (chiffres injectés à l'ouverture) ; `liste_verification.html`. Après une correction livrée, changer le niveau du point dans le référentiel.
+- MISE À JOUR par le cabinet (lot 122) : le formulaire de vérification transmis par SAWALI se reconnaît à ses champs `s<i>_<j>_ko` (cases : ce qui ne marche pas) et `…_com` ;
+  un point coché compté « en ligne » devient « signalé » (violet) ; dernière réponse de CHAQUE répondant, réunies ; le pourcentage = en ligne et non signalé.
+  Les numéros du référentiel et ceux des options du formulaire doivent rester identiques. Tests : `tests/test_lot121_niveau_realisation.py`.

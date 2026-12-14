@@ -1,0 +1,462 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ALBARKA — Liste de vérification des fonctionnalités</title>
+<style>
+/* ---------- Charte ALBARKA : vert du cabinet, fond clair ---------- */
+:root{--vert:#0F6B4A;--vert-clair:#e6f3ee;--encre:#16302a;--gris:#6b7a76;--bord:#d5e2dd;
+      --ok:#15803d;--peu:#c2760a;--non:#c0262d;--nc:#64748b;--fond:#f5f8f7}
+*{box-sizing:border-box}
+body{margin:0;font-family:"Segoe UI",system-ui,-apple-system,Arial,sans-serif;color:var(--encre);background:var(--fond);line-height:1.45}
+header.bandeau{background:var(--vert);color:#fff;padding:18px 16px}
+header.bandeau h1{margin:0;font-size:1.35rem}
+header.bandeau p{margin:4px 0 0;opacity:.9;font-size:.92rem}
+main{max-width:1000px;margin:0 auto;padding:14px 12px 90px}
+.carte{background:#fff;border:1px solid var(--bord);border-radius:10px;padding:14px;margin-bottom:14px}
+.grille{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:10px}
+label.champ{display:block;font-size:.82rem;font-weight:600;color:var(--gris)}
+label.champ input{display:block;width:100%;margin-top:4px;padding:9px 10px;border:1px solid var(--bord);border-radius:7px;font:inherit;color:var(--encre)}
+input:focus,textarea:focus,select:focus{outline:2px solid var(--vert);outline-offset:1px}
+/* ---------- Barre d'outils collante : avancement, filtre, actions ---------- */
+.outils{position:sticky;top:0;z-index:5;background:#fff;border:1px solid var(--bord);border-radius:10px;padding:10px 12px;margin-bottom:14px;box-shadow:0 2px 6px rgba(0,0,0,.06)}
+.ligne{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.jauge{flex:1 1 180px;height:10px;background:var(--vert-clair);border-radius:6px;overflow:hidden}
+.jauge i{display:block;height:100%;background:var(--vert);width:0}
+.compte{font-size:.85rem;font-weight:600}
+.pastille{display:inline-block;padding:2px 8px;border-radius:999px;font-size:.78rem;font-weight:700;color:#fff}
+.b-ok{background:var(--ok)}.b-peu{background:var(--peu)}.b-non{background:var(--non)}.b-nc{background:var(--nc)}
+button,select,.outils input[type=search]{font:inherit;padding:8px 12px;border-radius:7px;border:1px solid var(--bord);background:#fff;color:var(--encre);min-height:40px}
+button{cursor:pointer;font-weight:600}
+button.principal{background:var(--vert);border-color:var(--vert);color:#fff}
+button.danger{color:var(--non)}
+button:hover{filter:brightness(.96)}
+/* ---------- Sections numérotées ---------- */
+h2.section{margin:22px 0 8px;font-size:1.12rem;color:#fff;background:var(--vert);padding:9px 12px;border-radius:8px}
+h3.sous{margin:14px 0 6px;font-size:1rem;color:var(--vert);border-left:4px solid var(--vert);padding-left:8px}
+.point{background:#fff;border:1px solid var(--bord);border-radius:9px;padding:10px 12px;margin-bottom:8px}
+.point.e-ok{border-left:5px solid var(--ok)}.point.e-peu{border-left:5px solid var(--peu)}
+.point.e-non{border-left:5px solid var(--non)}.point.e-nc{border-left:5px solid var(--nc)}
+.point .titre{font-weight:600}
+.point .num{color:var(--vert);font-weight:700;margin-right:6px}
+.point .aide{font-size:.84rem;color:var(--gris);margin-top:2px}
+.signale{display:inline-block;background:#fde68a;color:#7a4b00;font-size:.74rem;font-weight:700;padding:1px 7px;border-radius:999px;margin-left:6px}
+.choix{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.choix label{display:inline-flex;align-items:center;gap:6px;padding:7px 10px;border:1px solid var(--bord);border-radius:999px;font-size:.86rem;cursor:pointer;min-height:38px}
+.choix input{accent-color:var(--vert)}
+.choix label.actif.ok{background:#dcfce7;border-color:var(--ok)}
+.choix label.actif.peu{background:#fef3c7;border-color:var(--peu)}
+.choix label.actif.non{background:#fee2e2;border-color:var(--non)}
+.choix label.actif.nc{background:#e2e8f0;border-color:var(--nc)}
+/* ---------- Bloc « anomalie » : commentaire + captures ---------- */
+.anomalie{margin-top:10px;padding:10px;background:#fffaf0;border:1px dashed var(--peu);border-radius:8px}
+.anomalie textarea{width:100%;min-height:70px;padding:8px;border:1px solid var(--bord);border-radius:7px;font:inherit;resize:vertical}
+.anomalie textarea.manque{border-color:var(--non);background:#fff5f5}
+.vignettes{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+.vignette{position:relative;border:1px solid var(--bord);border-radius:6px;overflow:hidden;background:#fff}
+.vignette img{display:block;height:92px;max-width:170px;object-fit:cover;cursor:zoom-in}
+.vignette button{position:absolute;top:2px;right:2px;min-height:0;padding:1px 7px;border-radius:999px;background:#fff;color:var(--non)}
+.petit{font-size:.8rem;color:var(--gris)}
+#toast{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);background:var(--encre);color:#fff;padding:10px 16px;border-radius:8px;font-size:.9rem;display:none;z-index:20;max-width:92vw}
+#loupe{position:fixed;inset:0;background:rgba(0,0,0,.82);display:none;align-items:center;justify-content:center;z-index:30;cursor:zoom-out}
+#loupe img{max-width:96vw;max-height:94vh}
+.cache{display:none!important}
+@media print{.outils,.choix label:not(.actif),button,input[type=file],#toast{display:none!important}
+  body{background:#fff}.point,h2.section{break-inside:avoid}.vignette img{height:auto;max-width:100%;max-height:420px}}
+</style>
+</head>
+<body>
+<header class="bandeau">
+  <h1>ALBARKA — Liste de vérification des fonctionnalités</h1>
+  <p>Cochez l'état de chaque fonctionnalité. Pour « Peu fonctionnel » ou « Non fonctionnel », ajoutez un commentaire et une capture d'écran. Votre saisie est gardée sur cet appareil.</p>
+</header>
+<main>
+  <!-- Identification de la personne qui vérifie (exemples locaux) -->
+  <section class="carte">
+    <div class="grille">
+      <label class="champ">Nom et prénom *<input id="id-nom" placeholder="BADINI Awa"></label>
+      <label class="champ">Fonction<input id="id-fonction" placeholder="Comptable"></label>
+      <label class="champ">Date de la vérification<input id="id-date" type="date"></label>
+      <label class="champ">Version affichée en bas de l'écran<input id="id-version" placeholder="Version 1.… · déployée le …"></label>
+    </div>
+  </section>
+
+  <!-- Barre d'outils : avancement, recherche, filtre, export -->
+  <section class="outils">
+    <div class="ligne">
+      <span class="compte" id="avancement">0 / 0 vérifiés</span>
+      <div class="jauge"><i id="jauge"></i></div>
+      <span class="pastille b-ok" id="n-ok">0</span><span class="pastille b-peu" id="n-peu">0</span>
+      <span class="pastille b-non" id="n-non">0</span><span class="pastille b-nc" id="n-nc">0</span>
+    </div>
+    <div class="ligne" style="margin-top:8px">
+      <input type="search" id="recherche" placeholder="Rechercher une fonctionnalité…" style="flex:1 1 180px">
+      <select id="filtre" aria-label="Filtrer la liste">
+        <option value="tous">Tout afficher</option>
+        <option value="reste">Reste à vérifier</option>
+        <option value="anomalies">Anomalies seulement</option>
+        <option value="signales">Points signalés le 14/12</option>
+      </select>
+      <button class="principal" id="btn-export">📤 Exporter Le Compte Rendu</button>
+      <button id="btn-imprimer">🖨️ Imprimer / PDF</button>
+      <button class="danger" id="btn-vider">🗑️ Tout Effacer</button>
+    </div>
+  </section>
+
+  <div id="liste"></div>
+  <p class="petit">Liste établie d'après la version en production (lot 120.14). Un libellé peut différer légèrement de l'écran : notez-le en commentaire.</p>
+</main>
+<div id="toast"></div>
+<div id="loupe"><img alt="Capture agrandie"></div>
+
+<script>
+/* =====================================================================
+   1. RÉFÉRENTIEL : sections > sous-sections > fonctionnalités.
+      La numérotation (1, 1.1, 1.1.1) est calculée automatiquement.
+      Un point est écrit "Libellé|Aide facultative" ; un "!" en tête
+      marque un point signalé par le cabinet le 14/12.
+   ===================================================================== */
+const REFERENTIEL = [
+ ["Connexion Et Compte", [
+  ["Connexion", [
+   "Connexion par code reçu par e-mail|Vérifiez que le destinataire reçoit RÉELLEMENT l'e-mail (boîte de réception et courrier indésirable)",
+   "Connexion par code PIN envoyé par WhatsApp",
+   "Connexion par empreinte digitale / clé d'accès",
+   "Déconnexion|Bouton de déconnexion, retour à la page de connexion",
+   "Version et date de déploiement affichées|Page de connexion et bas du menu" ]],
+  ["Mon Compte", [
+   "Consulter et modifier mes informations",
+   "Changer mon code PIN ou mon empreinte",
+   "Notifications sur l'appareil (son, alerte)" ]],
+  ["Menu", [
+   "Menu complet selon mon rôle|Aucune option manquante ni en trop",
+   "Étoile sur les options récentes",
+   "Pastilles de messages non lus (WhatsApp, Diffusion)",
+   "Bandeau « nouvelle version » et bouton Actualiser" ]] ]],
+ ["Clients, Contrats, Contacts Et Personnels (Cabinet)", [
+  ["Tableau De Bord", [
+   "Indicateurs du tableau de bord affichés et exacts",
+   "Information du DG à sa connexion" ]],
+  ["Clients", [
+   "Liste, recherche et tri des clients",
+   "Créer un client",
+   "Modifier un client (IFU, RCCM, CNSS…)",
+   "Code PIN de connexion par WhatsApp pour un client",
+   "Fiche client : onglet Rapports", "Fiche client : onglet Contacts", "Fiche client : onglet Pièces",
+   "Fiche client : onglet Missions", "Fiche client : onglet Échéances",
+   "Fiche client : onglet Historique Des Contrats", "Fiche client : onglet Espace Client" ]],
+  ["Contrats Clients", [
+   "Créer et modifier un contrat", "Statuts du contrat (en cours, suspendu, terminé, annulé)",
+   "Document du contrat joint et consultable", "Accès du client bloqué sans contrat actif / suspension" ]],
+  ["Gestion Des Contacts", [
+   "Créer, modifier, supprimer un contact", "Importer des contacts (CSV / Excel)",
+   "Définir le contact principal", "Accès d'un contact au portail (fonction, date de fin, révocation)",
+   "Groupes de contacts", "Parcours (journal des contacts)", "Fonctions des contacts" ]],
+  ["Personnels", [
+   "Créer et modifier un collaborateur", "Attribuer les rôles", "Code PIN WhatsApp d'un collaborateur",
+   "Tâches du personnel" ]] ]],
+ ["Pièces, Documents Et Envois Au Client (Cabinet)", [
+  ["Pièces", [
+   "Déposer une pièce pour un client", "Analyse automatique de la pièce (IA)",
+   "Télécharger une pièce", "Envoyer une pièce par e-mail|Vérifiez que le destinataire reçoit RÉELLEMENT l'e-mail (boîte de réception et courrier indésirable)", "Envoyer une pièce par WhatsApp", "Supprimer une pièce" ]],
+  ["Dépôt Espace Client", [
+   "Déposer un document pour un client en choisissant sa catégorie",
+   "Dépôt du même document pour plusieurs clients",
+   "Le client est prévenu du dépôt (e-mail / WhatsApp)",
+   "!Un RAPPORT envoyé arrive dans « Rapports » du client|Signalé : tout arrive dans une seule boîte",
+   "!Une DÉCLARATION envoyée arrive dans « Fiscalité » du client|Signalé : tout arrive dans une seule boîte",
+   "!Un AVIS / ORDRE DE MISSION envoyé arrive dans « Ordres De Mission » du client|Signalé : tout arrive dans une seule boîte",
+   "!Une AUTRE PIÈCE envoyée arrive dans « Documents » du client|Signalé : tout arrive dans une seule boîte",
+   "Une facture, un reçu ou un proforma arrive dans « Factures » du client" ]],
+  ["Documents Et Modèles", [
+   "Créer et modifier un modèle de document", "Générer un document à partir d'un modèle" ]],
+  ["Archives", [
+   "Consulter et rechercher dans les archives", "Ajouter une archive (étiquettes, catégorie)" ]] ]],
+ ["Questionnaires / Formulaires (Cabinet)", [
+  ["Bibliothèque", [
+   "Créer un questionnaire (constructeur)", "Partir d'un modèle de questionnaire", "Modifier ou dupliquer un questionnaire" ]],
+  ["Envoi", [
+   "!Envoyer un questionnaire à un client|Signalé : « on ne peut plus envoyer les questionnaires ». Notez le message d'erreur exact",
+   "!Envoi du questionnaire par e-mail|Vérifiez que le destinataire reçoit RÉELLEMENT l'e-mail (boîte de réception et courrier indésirable)", "!Envoi du questionnaire par WhatsApp",
+   "Lien public du questionnaire", "Relancer un client qui n'a pas répondu",
+   "!Joindre l'état des salaires en annexe du questionnaire|Demande du cabinet : dites si l'option existe et si elle fonctionne" ]],
+  ["Réponses", [
+   "Réception et consultation des réponses", "Réponse en PDF", "Statistiques des réponses", "Retour au client sur ses réponses" ]] ]],
+ ["Missions, Demandes, Échéances Et Traitements (Cabinet)", [
+  ["Missions", [ "Créer et suivre une mission", "Établir l'ordre de mission" ]],
+  ["Demandes De Services", [
+   "Réception d'une demande d'un client", "Statuts et durée de traitement", "Pièces jointes et message vocal de la demande", "Planning (Gantt) des demandes" ]],
+  ["Échéances Fiscales", [ "Créer et modifier une échéance", "Rappels d'échéance envoyés au client" ]],
+  ["Traitements", [
+   "Traitement Fiscal|Écran annoncé « Bientôt disponible »", "Traitement Comptable|Écran annoncé « Bientôt disponible »", "Traitement RH|Écran annoncé « Bientôt disponible »" ]] ]],
+ ["Paie Et RH (Cabinet)", [
+  ["Salariés", [ "Créer et modifier un salarié", "Catégorie, échelon, primes et indemnités" ]],
+  ["Bulletins De Paie", [ "Calculer les bulletins du mois", "Bulletin en PDF", "Statut du bulletin", "Envoyer la paie au responsable du client" ]],
+  ["États De Paie", [ "Livre de paie", "Tableau de paie (état des salaires)" ]],
+  ["Déclarations", [ "CNSS : BTN (bordereau nominatif)", "CNSS : DECLARATION (récapitulatif)", "Retenues SND / SFED / CENAMU" ]],
+  ["Paramètres De Paie", [ "Modifier les taux et barèmes", "Anciens bulletins consultables" ]] ]],
+ ["Rapports (Cabinet)", [
+  ["Rapports Client", [
+   "Générer un rapport", "Signer un rapport (signature électronique)", "Télécharger un rapport",
+   "Envoyer un rapport par e-mail|Vérifiez que le destinataire reçoit RÉELLEMENT l'e-mail (boîte de réception et courrier indésirable)", "Envoyer un rapport par WhatsApp", "Supprimer un rapport" ]],
+  ["Modèles Et Journaux", [ "Modèles de rapports", "Journal des signatures", "Journal des envois WhatsApp (et nouvel essai)", "Envois WhatsApp programmés" ]],
+  ["Rapports En Masse", [ "Générer les rapports de tous les clients", "Rapport trimestriel" ]] ]],
+ ["Caisse, Paiements Et Comptabilité (Cabinet)", [
+  ["Caisse", [
+   "Créer une facture, un reçu, un proforma", "Numéro manuel de la facture", "Facture en PDF", "Envoyer la facture par WhatsApp",
+   "Enregistrer un encaissement", "PI-SPI" ]],
+  ["Paiements", [ "Suivi des paiements" ]],
+  ["Comptabilité OHADA", [ "Écritures (saisie, validation)", "Plan comptable", "Balance" ]] ]],
+ ["Communication (Cabinet)", [
+  ["WhatsApp", [
+   "Recevoir et lire les conversations", "Répondre à un message", "Joindre un document ou une image", "Réponses rapides",
+   "Étiquettes de conversation", "Statistiques WhatsApp" ]],
+  ["Diffusion", [ "Envoyer un message à plusieurs clients (e-mail / WhatsApp)", "Suivi de la diffusion" ]],
+  ["Chat Interne (Bulle)", [ "Envoyer et recevoir un message", "Note vocale", "Photo", "Recherche dans les messages" ]],
+  ["Infos Et Formations", [ "Publier une info", "Publier une formation / leçon" ]] ]],
+ ["Administration (Cabinet)", [
+  ["Paramètres", [
+   "Onglet Cabinet", "Onglet WhatsApp", "Onglet Notifications", "Onglet Rapports", "Onglet Identité Visuelle (logo, en-tête)",
+   "Onglet Documents", "Onglet Signature", "Onglet Paiements", "Onglet Accès Du Personnel", "Onglet Accès Du Client",
+   "Onglet Services Web", "Onglet Alerte Et Maintenance" ]],
+  ["Suivi Et Sécurité", [ "Journal plateforme", "Sauvegardes", "Empreintes digitales" ]],
+  ["Outils Et Services", [ "Outils Numériques (téléchargements)", "Mes Services Web (échéances, reçus)", "Demandes À SAWALI" ]] ]],
+ ["Espace Client", [
+  ["Accueil", [ "Tableaux de bord (synthèses mensuelles)" ]],
+  ["Échanges Avec Le Cabinet", [
+   "Questionnaires : remplir et envoyer", "Questionnaires : brouillon repris plus tard", "Questionnaires : déjà répondus consultables",
+   "Demande de services (texte, voix, pièces jointes)", "Chat avec le cabinet (bulle)" ]],
+  ["Documents Reçus Du Cabinet", [
+   "Rapports", "Ordres De Mission", "Factures", "Documents",
+   "Fiscalité : déclarations déposées", "Comptabilité : balance et documents", "Ressources Humaines : bulletins de paie", "Ressources Humaines : déclarations CNSS" ]],
+  ["Suivi", [ "Missions", "Échéances", "Historique", "Mon Contrat" ]],
+  ["Dépôt Et Divers", [ "Déposer une pièce au cabinet", "Infos", "Formations", "Outils Numériques" ]] ]],
+ ["Site Public", [
+  ["Pages", [ "Page d'accueil", "Missions / services", "Contact", "Demande de service", "Bouton WhatsApp" ]],
+  ["Liens Reçus", [ "Remplir un questionnaire par lien", "Vérifier un document signé", "Confidentialité, conditions, suppression des données" ]] ]]
+];
+
+/* États possibles d'un point (clé, libellé affiché) */
+const ETATS = [["ok","✅ Fonctionnel"],["peu","⚠️ Peu fonctionnel"],["non","❌ Non fonctionnel"],["nc","➖ Non concerné"]];
+const LIBELLE_ETAT = {ok:"Fonctionnel",peu:"Peu fonctionnel",non:"Non fonctionnel",nc:"Non concerné","":"Non vérifié"};
+
+/* Mise à plat du référentiel : une ligne par fonctionnalité, avec son numéro */
+const POINTS = [];
+REFERENTIEL.forEach(([section, sous], i) => sous.forEach(([titre, points], j) => points.forEach((brut, k) => {
+  const signale = brut.startsWith("!");
+  const [libelle, aide] = brut.replace(/^!/, "").split("|");
+  POINTS.push({ num: `${i+1}.${j+1}.${k+1}`, section: `${i+1}. ${section}`, sous: `${i+1}.${j+1} ${titre}`, libelle, aide: aide || "", signale });
+})));
+
+/* =====================================================================
+   2. SAUVEGARDE SUR L'APPAREIL (IndexedDB : accepte les captures d'écran)
+   ===================================================================== */
+let etat = { identite: {}, points: {} };   // points[num] = { etat, commentaire, captures: [images] }
+const base = new Promise((ok, ko) => {
+  const d = indexedDB.open("albarka-verification", 1);
+  d.onupgradeneeded = () => d.result.createObjectStore("saisie");
+  d.onsuccess = () => ok(d.result); d.onerror = () => ko(d.error);
+});
+async function lireSaisie() {
+  try { const b = await base; return await new Promise(r => { const q = b.transaction("saisie").objectStore("saisie").get("etat"); q.onsuccess = () => r(q.result); q.onerror = () => r(null); }); }
+  catch { return null; }
+}
+let minuterie = null;
+function enregistrer() {                    // regroupe les écritures (une toutes les 400 ms au plus)
+  clearTimeout(minuterie);
+  minuterie = setTimeout(async () => { try { const b = await base; b.transaction("saisie", "readwrite").objectStore("saisie").put(etat, "etat"); } catch { toast("⚠️ Enregistrement local impossible sur cet appareil : exportez avant de fermer."); } }, 400);
+}
+
+/* =====================================================================
+   3. OUTILS : toast, réduction d'image, texte sûr pour le HTML
+   ===================================================================== */
+const $ = id => document.getElementById(id);
+const sur = t => String(t || "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+function toast(message) { const t = $("toast"); t.textContent = message; t.style.display = "block"; clearTimeout(toast.m); toast.m = setTimeout(() => t.style.display = "none", 3500); }
+/* Réduit une capture à 1 400 px de large au plus (JPEG) pour garder un compte rendu léger */
+function reduire(fichier) {
+  return new Promise((ok, ko) => {
+    const lecteur = new FileReader();
+    lecteur.onerror = ko;
+    lecteur.onload = () => { const img = new Image(); img.onerror = ko;
+      img.onload = () => { const r = Math.min(1, 1400 / img.width); const c = document.createElement("canvas");
+        c.width = Math.round(img.width * r); c.height = Math.round(img.height * r);
+        c.getContext("2d").drawImage(img, 0, 0, c.width, c.height); ok(c.toDataURL("image/jpeg", 0.8)); };
+      img.src = lecteur.result; };
+    lecteur.readAsDataURL(fichier);
+  });
+}
+const fiche = num => (etat.points[num] ||= { etat: "", commentaire: "", captures: [] });
+const anomalie = e => e === "peu" || e === "non";
+
+/* =====================================================================
+   4. DESSIN DE LA LISTE
+   ===================================================================== */
+function dessiner() {
+  let html = "", section = "", sous = "";
+  for (const p of POINTS) {
+    if (p.section !== section) { section = p.section; html += `<h2 class="section" data-section="${sur(section)}">${sur(section)}</h2>`; }
+    if (p.sous !== sous) { sous = p.sous; html += `<h3 class="sous" data-sous="${sur(sous)}">${sur(sous)}</h3>`; }
+    html += `<div class="point" id="p-${p.num}" data-num="${p.num}"></div>`;
+  }
+  $("liste").innerHTML = html;
+  POINTS.forEach(dessinerPoint);
+  filtrer(); compter();
+}
+/* Dessine UN point : libellé, choix d'état et, en cas d'anomalie, commentaire + captures */
+function dessinerPoint(p) {
+  const f = fiche(p.num), boite = $("p-" + p.num);
+  boite.className = "point" + (f.etat ? " e-" + f.etat : "");
+  let h = `<div class="titre"><span class="num">${p.num}</span>${sur(p.libelle)}${p.signale ? '<span class="signale">Signalé le 14/12</span>' : ""}</div>`;
+  if (p.aide) h += `<div class="aide">${sur(p.aide)}</div>`;
+  h += `<div class="choix">` + ETATS.map(([cle, lib]) =>
+    `<label class="${cle}${f.etat === cle ? " actif" : ""}"><input type="radio" name="e-${p.num}" value="${cle}"${f.etat === cle ? " checked" : ""}>${lib}</label>`).join("") + `</div>`;
+  if (anomalie(f.etat)) {
+    h += `<div class="anomalie">
+      <label class="petit" for="c-${p.num}"><b>Commentaire *</b> — ce que vous avez fait, ce qui s'est passé, le message affiché</label>
+      <textarea id="c-${p.num}" class="${f.commentaire.trim() ? "" : "manque"}" placeholder="Exemple : j'ouvre Formulaires, je choisis le client, je clique sur Envoyer : message « … »">${sur(f.commentaire)}</textarea>
+      <div class="ligne" style="margin-top:8px">
+        <button type="button" data-action="joindre">📎 Joindre Une Capture</button>
+        <input type="file" accept="image/*" multiple class="cache">
+        <span class="petit">ou cliquez dans le commentaire puis collez l'image (Ctrl+V) — ${f.captures.length} capture(s)</span>
+      </div>
+      <div class="vignettes">` + f.captures.map((c, i) =>
+        `<div class="vignette"><img src="${c}" alt="Capture ${i + 1}"><button type="button" data-retirer="${i}" title="Retirer la capture" aria-label="Retirer la capture">✕</button></div>`).join("") + `</div>
+    </div>`;
+  }
+  boite.innerHTML = h;
+}
+/* Ajoute des captures (fichiers ou image collée) à un point */
+async function ajouterCaptures(p, fichiers) {
+  const images = [...fichiers].filter(x => x.type.startsWith("image/"));
+  if (!images.length) return;
+  toast("Ajout de la capture en cours…");
+  const f = fiche(p.num); let ajoutees = 0;
+  for (const x of images) { try { f.captures.push(await reduire(x)); ajoutees++; } catch { /* image illisible : ignorée */ } }
+  enregistrer(); dessinerPoint(p); filtrer();
+  toast(ajoutees ? `${ajoutees} capture(s) jointe(s) au point ${p.num}.` : "Image illisible : essayez un autre fichier.");
+}
+
+/* =====================================================================
+   5. COMPTEURS, FILTRE ET RECHERCHE
+   ===================================================================== */
+function compter() {
+  const n = { ok: 0, peu: 0, non: 0, nc: 0 };
+  POINTS.forEach(p => { const e = fiche(p.num).etat; if (e) n[e]++; });
+  const faits = n.ok + n.peu + n.non + n.nc;
+  $("avancement").textContent = `${faits} / ${POINTS.length} vérifiés`;
+  $("jauge").style.width = (100 * faits / POINTS.length) + "%";
+  $("n-ok").textContent = `✅ ${n.ok}`; $("n-peu").textContent = `⚠️ ${n.peu}`; $("n-non").textContent = `❌ ${n.non}`; $("n-nc").textContent = `➖ ${n.nc}`;
+  return n;
+}
+const sansAccent = t => t.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+function filtrer() {
+  const mode = $("filtre").value, mot = sansAccent($("recherche").value.trim());
+  const visibles = { section: new Set(), sous: new Set() };
+  for (const p of POINTS) {
+    const e = fiche(p.num).etat;
+    let montre = mode === "tous" || (mode === "reste" && !e) || (mode === "anomalies" && anomalie(e)) || (mode === "signales" && p.signale);
+    if (montre && mot) montre = sansAccent(p.num + " " + p.libelle + " " + p.sous + " " + p.section).includes(mot);
+    $("p-" + p.num).classList.toggle("cache", !montre);
+    if (montre) { visibles.section.add(p.section); visibles.sous.add(p.sous); }
+  }
+  // Un titre de section ou de sous-section sans point visible est masqué lui aussi
+  document.querySelectorAll("h2.section").forEach(h => h.classList.toggle("cache", !visibles.section.has(h.dataset.section)));
+  document.querySelectorAll("h3.sous").forEach(h => h.classList.toggle("cache", !visibles.sous.has(h.dataset.sous)));
+}
+
+/* =====================================================================
+   6. COMPTE RENDU À ENVOYER : un fichier HTML autonome (captures incluses)
+   ===================================================================== */
+function compteRendu() {
+  const n = compter(), id = etat.identite, anomalies = POINTS.filter(p => anomalie(fiche(p.num).etat));
+  const couleur = { ok: "#15803d", peu: "#c2760a", non: "#c0262d", nc: "#64748b", "": "#94a3b8" };
+  let h = `<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ALBARKA — Compte rendu de vérification</title><style>
+body{font-family:"Segoe UI",Arial,sans-serif;color:#16302a;max-width:980px;margin:0 auto;padding:16px;line-height:1.45}
+h1{background:#0F6B4A;color:#fff;padding:14px;border-radius:8px;font-size:1.25rem}h2{color:#0F6B4A;border-bottom:2px solid #0F6B4A;padding-bottom:4px;margin-top:26px}
+table{border-collapse:collapse;width:100%;font-size:.9rem}th,td{border:1px solid #d5e2dd;padding:6px 8px;text-align:left;vertical-align:top}th{background:#e6f3ee}
+.fiche{border:1px solid #d5e2dd;border-left:5px solid #c0262d;border-radius:8px;padding:10px 12px;margin:10px 0;break-inside:avoid}
+.fiche.peu{border-left-color:#c2760a}.fiche img{max-width:100%;border:1px solid #d5e2dd;margin-top:8px;display:block}
+.e{font-weight:700}.s td{background:#f5f8f7;font-weight:700}</style></head><body>
+<h1>ALBARKA — Compte rendu de vérification des fonctionnalités</h1>
+<p><b>Vérifié par :</b> ${sur(id.nom) || "—"} ${id.fonction ? "(" + sur(id.fonction) + ")" : ""}<br><b>Date :</b> ${sur(id.date) || "—"}<br><b>Version affichée :</b> ${sur(id.version) || "—"}</p>
+<p><b>Bilan :</b> ${n.ok} fonctionnel(s), ${n.peu} peu fonctionnel(s), ${n.non} non fonctionnel(s), ${n.nc} non concerné(s), ${POINTS.length - n.ok - n.peu - n.non - n.nc} non vérifié(s) sur ${POINTS.length}.</p>
+<h2>A. Anomalies (${anomalies.length})</h2>`;
+  if (!anomalies.length) h += "<p>Aucune anomalie signalée.</p>";
+  for (const p of anomalies) { const f = fiche(p.num);
+    h += `<div class="fiche ${f.etat}"><div><b>${p.num} — ${sur(p.libelle)}</b></div><div class="petit">${sur(p.section)} › ${sur(p.sous)}</div>
+<div class="e" style="color:${couleur[f.etat]}">${LIBELLE_ETAT[f.etat]}</div><div style="white-space:pre-wrap">${sur(f.commentaire) || "<i>Sans commentaire</i>"}</div>
+${f.captures.map((c, i) => `<img src="${c}" alt="Capture ${i + 1} du point ${p.num}">`).join("")}</div>`; }
+  h += `<h2>B. État de toutes les fonctionnalités</h2><table><thead><tr><th>N°</th><th>Fonctionnalité</th><th>État</th><th>Commentaire</th></tr></thead><tbody>`;
+  let section = "", sous = "";
+  for (const p of POINTS) { const f = fiche(p.num);
+    if (p.section !== section) { section = p.section; h += `<tr class="s"><td colspan="4">${sur(section)}</td></tr>`; }
+    if (p.sous !== sous) { sous = p.sous; h += `<tr class="s"><td colspan="4" style="padding-left:18px;font-weight:600">${sur(sous)}</td></tr>`; }
+    h += `<tr><td>${p.num}</td><td>${sur(p.libelle)}</td><td class="e" style="color:${couleur[f.etat]}">${LIBELLE_ETAT[f.etat]}</td><td>${sur(f.commentaire)}</td></tr>`; }
+  return h + "</tbody></table></body></html>";
+}
+function exporter() {
+  const sansCommentaire = POINTS.filter(p => anomalie(fiche(p.num).etat) && !fiche(p.num).commentaire.trim());
+  if (!(etat.identite.nom || "").trim()) { toast("Indiquez d'abord votre nom et prénom en haut de la page."); $("id-nom").focus(); return; }
+  if (sansCommentaire.length && !confirm(`${sansCommentaire.length} anomalie(s) sans commentaire (première : ${sansCommentaire[0].num}).\nExporter quand même ?`)) { $("filtre").value = "anomalies"; filtrer(); return; }
+  toast("Préparation du compte rendu en cours…");
+  const lien = document.createElement("a");
+  lien.href = URL.createObjectURL(new Blob([compteRendu()], { type: "text/html" }));
+  lien.download = `albarka-compte-rendu-verification-${etat.identite.date || new Date().toISOString().slice(0, 10)}.html`;
+  document.body.appendChild(lien); lien.click(); lien.remove();
+  setTimeout(() => toast("Compte rendu enregistré dans vos téléchargements : envoyez ce fichier par e-mail ou WhatsApp."), 600);
+}
+
+/* =====================================================================
+   7. ÉVÉNEMENTS (délégués sur la liste : un seul écouteur par type)
+   ===================================================================== */
+const pointDe = el => { const b = el.closest(".point"); return b && POINTS.find(p => p.num === b.dataset.num); };
+$("liste").addEventListener("change", e => {
+  const p = pointDe(e.target); if (!p) return;
+  if (e.target.type === "radio") { fiche(p.num).etat = e.target.value; enregistrer(); dessinerPoint(p); compter(); }
+  if (e.target.type === "file") { ajouterCaptures(p, e.target.files); }
+});
+$("liste").addEventListener("input", e => {                 // commentaire saisi
+  const p = pointDe(e.target); if (!p || e.target.tagName !== "TEXTAREA") return;
+  fiche(p.num).commentaire = e.target.value; e.target.classList.toggle("manque", !e.target.value.trim()); enregistrer();
+});
+$("liste").addEventListener("click", e => {
+  const p = pointDe(e.target); if (!p) return;
+  if (e.target.dataset.action === "joindre") e.target.parentElement.querySelector("input[type=file]").click();
+  if (e.target.dataset.retirer !== undefined) { fiche(p.num).captures.splice(+e.target.dataset.retirer, 1); enregistrer(); dessinerPoint(p); toast("Capture retirée."); }
+  if (e.target.tagName === "IMG") { $("loupe").querySelector("img").src = e.target.src; $("loupe").style.display = "flex"; }
+});
+$("liste").addEventListener("paste", e => {                 // image collée dans un commentaire
+  const p = pointDe(e.target); if (!p) return;
+  const images = [...(e.clipboardData?.files || [])].filter(f => f.type.startsWith("image/"));
+  if (images.length) { e.preventDefault(); ajouterCaptures(p, images); }
+});
+$("loupe").addEventListener("click", () => $("loupe").style.display = "none");
+$("filtre").addEventListener("change", filtrer);
+$("recherche").addEventListener("input", filtrer);
+$("btn-export").addEventListener("click", exporter);
+$("btn-imprimer").addEventListener("click", () => window.print());
+$("btn-vider").addEventListener("click", () => {
+  if (!confirm("Effacer TOUTE la saisie (états, commentaires, captures) ?")) return;
+  etat = { identite: {}, points: {} }; enregistrer(); remplirIdentite(); dessiner(); toast("Saisie effacée.");
+});
+/* Champs d'identification : gardés à chaque frappe */
+const CHAMPS = { nom: "id-nom", fonction: "id-fonction", date: "id-date", version: "id-version" };
+function remplirIdentite() { for (const [cle, id] of Object.entries(CHAMPS)) $(id).value = etat.identite[cle] || ""; }
+for (const [cle, id] of Object.entries(CHAMPS)) $(id).addEventListener("input", e => { etat.identite[cle] = e.target.value; enregistrer(); });
+
+/* =====================================================================
+   8. DÉMARRAGE : reprise de la saisie gardée sur l'appareil
+   ===================================================================== */
+(async () => {
+  const garde = await lireSaisie();
+  if (garde && garde.points) etat = garde;
+  if (!etat.identite.date) etat.identite.date = new Date().toISOString().slice(0, 10);
+  remplirIdentite(); dessiner();
+  if (garde && Object.values(garde.points).some(f => f.etat)) toast("Saisie précédente reprise.");
+})();
+</script>
+</body>
+</html>
