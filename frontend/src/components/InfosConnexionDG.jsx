@@ -59,7 +59,8 @@ export default function InfosConnexionDG({ actif = true }) {
   // « J'ai compris » : acquitte ce qui était affiché (la date `jusqu_a` vient du serveur), puis ferme
   const acquitter = async (vers) => {
     setEnvoi(true);
-    try { await apiClient.post("/me/infos-connexion/ack", { jusqu_a: infos.jusqu_a }); } catch { /* la fenêtre reviendra au prochain chargement */ }
+    try { // lot 123 : les identifiants des paiements AFFICHÉS partent avec l'acquittement (un paiement jamais affiché sera annoncé plus tard)
+      await apiClient.post("/me/infos-connexion/ack", { jusqu_a: infos.jusqu_a, paiements: infos.paiements.map((p) => p.id).filter(Boolean) }); } catch { /* la fenêtre reviendra au prochain chargement */ }
     setInfos(null); setEnvoi(false);
     if (vers) navigate(vers);
   };
