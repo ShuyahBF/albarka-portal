@@ -40,7 +40,8 @@ test("affiche paiements et réponses ; ni clic extérieur ni Échap ne ferment ;
   await act(async () => { fenetre().click(); document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })); });
   expect(fenetre()).not.toBeNull();                                     // toujours ouverte
   await act(async () => { document.querySelector('[data-testid="btn-infos-compris"]').click(); });
-  expect(mockPost).toHaveBeenCalledWith("/me/infos-connexion/ack", { jusqu_a: "2026-11-17T10:00:00+00:00" });
+  // lot 123 : l'acquittement porte aussi les identifiants des paiements affichés
+  expect(mockPost).toHaveBeenCalledWith("/me/infos-connexion/ack", expect.objectContaining({ jusqu_a: "2026-11-17T10:00:00+00:00", paiements: expect.any(Array) }));
   expect(fenetre()).toBeNull();
   await act(async () => { racine.unmount(); });
 });

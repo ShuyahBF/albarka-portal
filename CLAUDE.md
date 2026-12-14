@@ -74,6 +74,8 @@
 - Règle 7 : la lecture des paiements chez SAWALI se fait EN ARRIÈRE-PLAN (relevé gardé 2 minutes), jamais dans la requête de la page ; SAWALI injoignable ne bloque jamais le portail.
 - « Demandes à SAWALI » : DERNIÈRE colonne = diagramme de Gantt « Disponibilité estimée » (`GanttDemande.jsx`, logique pure `lib/ganttDemandes.js`) : barre de la date de la demande à la date prévue (bleue), réalisée (verte), date dépassée (rouge), sans date (hachurée), refusée (grise), sur un axe commun avec la ligne « aujourd'hui ».
 
+- Lot 123 (14/12/2026, propriétaire : « Ce paiement n'a pas été transmis à ALBARKA ») : un paiement est « nouveau » tant que le DG ne l'a PAS VU (identifiants gardés dans `user_view_marks.paiements_vus` à son « J'ai compris », 500 au plus) et qu'il a moins de 30 jours ; la date du SMS ne sert plus de repère (un SMS peut arriver chez SAWALI, ou être associé à ALBARKA, après sa date : paiement de 145 000 F du 09/12/2026 jamais annoncé). L'écran envoie les identifiants AFFICHÉS (`paiements`), contrôlés contre le relevé de SAWALI. Test : `tests/test_lot123_paiements_non_vus.py`.
+
 ## Tableaux de plus de 30 lignes : barre de défilement (règle 24, 18/11/2026 : « C'est une règle à considérer partout sur toutes les plateformes »)
 - Tout tableau qui présente PLUS DE 30 LIGNES défile dans son cadre (hauteur = 30 lignes + l'en-tête) au lieu d'allonger la page ; l'en-tête reste visible en haut pendant le défilement ;
   à l'impression, toutes les lignes sortent. Exception possible : `<table data-sans-defilement>`.

@@ -7,5 +7,5 @@
 # Effet voulu : ce fichier étant dans le dossier backend, sa modification force
 # Render à redéployer le serveur, ce qui incrémente aussi le numéro de version
 # (1.N, compteur de déploiements, voir version_deploiement.py).
-LOT = "122"
-LOT_LIBELLE = "Demandes à SAWALI : liste de vérification à ouvrir, et état des lieux mis à jour par les réponses du cabinet au formulaire de vérification."
+LOT = "123"
+LOT_LIBELLE = "Information du DG à sa connexion : un paiement reçu est annoncé tant qu'il n'a pas été vu, même si son SMS est arrivé ou a été associé après coup."
