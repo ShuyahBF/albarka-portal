@@ -1,17 +1,23 @@
 /*
-  Lot 121 — Page « Demandes à SAWALI » : niveau de réalisation de la plateforme.
+  Lots 121-122 — Page « Demandes à SAWALI » : niveau de réalisation de la plateforme et liste de vérification.
+  Lot 122 : les points cochés par le cabinet dans le formulaire de vérification apparaissent « signalés » (violet) et sont listés ;
+  la liste de vérification complète s'ouvre ou se télécharge depuis ce bloc.
   Le graphique est dessiné à partir des chiffres du serveur (GET /demandes-sawali/niveau-realisation) ;
   la page HTML autonome (GET …/niveau-realisation/page) s'ouvre dans un nouvel onglet ou se télécharge.
   Tout passe par la connexion : mêmes droits que la page (DG, Direction, Secrétariat, super-admin).
 */
 import React, { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
-import { BarChart3, Download, ExternalLink, RefreshCw } from "lucide-react";
+import { BarChart3, ClipboardCheck, Download, ExternalLink, Flag, RefreshCw } from "lucide-react";
 import { apiClient, extractError } from "@/lib/api";
 import { Button } from "@/components/ui/button";
-import { NIVEAUX, dateFr, largeur, segments } from "@/lib/niveauRealisation";
+import { NIVEAUX, dateFr, largeur, phraseVerification, segments } from "@/lib/niveauRealisation";
 
-const NOM_FICHIER = "albarka-niveau-de-realisation.html";
+// Les deux pages HTML servies par le serveur (avec la connexion) : chemin et nom du fichier téléchargé
+const PAGES = {
+  graphique: { chemin: "/demandes-sawali/niveau-realisation/page", fichier: "albarka-niveau-de-realisation.html" },
+  liste: { chemin: "/demandes-sawali/liste-verification/page", fichier: "albarka-liste-de-verification.html" },
+};
 
 // Une barre empilée : un segment par niveau, séparés par un mince espace
 function Barre({ ligne, haute }) {
@@ -46,16 +52,17 @@ export default function NiveauRealisation() {
   useEffect(() => { charger(false); }, [charger]);
 
   // Page HTML : lue avec la connexion, puis ouverte (onglet préparé AVANT la lecture, sinon le navigateur le bloque) ou téléchargée
-  const page = async (telecharger) => {
+  const page = async (quoi, telecharger) => {
+    const { chemin, fichier } = PAGES[quoi];
     const onglet = telecharger ? null : window.open("", "_blank");
     const attente = toast.loading(telecharger ? "Téléchargement de la page en cours…" : "Ouverture de la page en cours…");
     try {
-      const { data: blob } = await apiClient.get("/demandes-sawali/niveau-realisation/page", { responseType: "blob" });
+      const { data: blob } = await apiClient.get(chemin, { responseType: "blob" });
       const url = URL.createObjectURL(new Blob([blob], { type: "text/html" }));
       if (telecharger) {
         const a = document.createElement("a");
-        a.href = url; a.download = NOM_FICHIER; document.body.appendChild(a); a.click(); a.remove();
-        toast.success(`Page enregistrée : ${NOM_FICHIER}`, { id: attente });
+        a.href = url; a.download = fichier; document.body.appendChild(a); a.click(); a.remove();
+        toast.success(`Page enregistrée : ${fichier}`, { id: attente });
       } else if (onglet) {
         onglet.location.href = url;
         toast.success("Page ouverte dans un nouvel onglet.", { id: attente });
@@ -71,6 +78,8 @@ export default function NiveauRealisation() {
 
   if (!data) return null;   // chiffres pas encore lus (ou indisponibles) : la page des demandes reste utilisable
   const e = data.ensemble;
+  const v = data.verification || {};
+  const signales = v.signales || [];
   return (
     <details open className="rounded-lg border border-l-4 border-l-[#0F6B4A] p-3" data-testid="niveau-realisation">
       <summary className="cursor-pointer font-semibold flex items-center gap-2">
@@ -85,8 +94,8 @@ export default function NiveauRealisation() {
           </div>
           <div className="flex flex-wrap gap-2">
             <Button variant="outline" size="sm" onClick={() => charger(true)} disabled={occupe} data-testid="niveau-actualiser"><RefreshCw className="w-4 h-4 mr-1" /> Actualiser</Button>
-            <Button size="sm" className="bg-[#0F6B4A] hover:bg-[#0A4E36] text-white" onClick={() => page(false)} data-testid="niveau-ouvrir"><ExternalLink className="w-4 h-4 mr-1" /> Ouvrir la page HTML</Button>
-            <Button variant="outline" size="sm" onClick={() => page(true)} data-testid="niveau-telecharger"><Download className="w-4 h-4 mr-1" /> Télécharger</Button>
+            <Button size="sm" className="bg-[#0F6B4A] hover:bg-[#0A4E36] text-white" onClick={() => page("graphique", false)} data-testid="niveau-ouvrir"><ExternalLink className="w-4 h-4 mr-1" /> Ouvrir la page HTML</Button>
+            <Button variant="outline" size="sm" onClick={() => page("graphique", true)} data-testid="niveau-telecharger"><Download className="w-4 h-4 mr-1" /> Télécharger</Button>
           </div>
         </div>
 
@@ -97,7 +106,7 @@ export default function NiveauRealisation() {
             <span key={n.cle} className="inline-flex items-center gap-1.5">
               <i className={`${n.fond} w-3 h-3 rounded-sm inline-block`} /> {n.picto} {n.libelle} — <b>{e[n.cle]}</b>
             </span>
-          ))}
+          )).filter((_, i) => NIVEAUX[i].cle !== "signale" || e.signale > 0)}
         </div>
 
         {/* Détail par domaine : la longueur de la barre suit le nombre de fonctionnalités du domaine */}
@@ -110,7 +119,29 @@ export default function NiveauRealisation() {
             </div>
           ))}
         </div>
-        <p className="text-xs text-muted-foreground">« Réalisé et en ligne » veut dire : écrit et présent dans la version en production. Ce n'est pas encore « vérifié par le cabinet » : c'est la liste de vérification qui le dira.</p>
+        {/* Lot 122 — vérification par le cabinet : état, points signalés, liste de vérification à ouvrir */}
+        <div className="rounded-lg border border-l-4 border-l-violet-600 p-3 space-y-2" data-testid="niveau-verification">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="font-semibold flex items-center gap-2"><ClipboardCheck className="w-4 h-4 text-violet-700" /> Vérification par le cabinet</div>
+            <div className="flex flex-wrap gap-2">
+              <Button size="sm" className="bg-violet-700 hover:bg-violet-800 text-white" onClick={() => page("liste", false)} data-testid="liste-ouvrir"><ExternalLink className="w-4 h-4 mr-1" /> Ouvrir la liste de vérification</Button>
+              <Button variant="outline" size="sm" onClick={() => page("liste", true)} data-testid="liste-telecharger"><Download className="w-4 h-4 mr-1" /> Télécharger</Button>
+            </div>
+          </div>
+          <p className="text-sm" data-testid="niveau-phrase">{phraseVerification(v)}</p>
+          {signales.length > 0 && (
+            <ul className={`space-y-1 text-sm ${signales.length > 12 ? "max-h-72 overflow-y-auto pr-1" : ""}`} data-testid="niveau-signales">
+              {signales.map((p) => (
+                <li key={p.numero} className="flex gap-2">
+                  <Flag className="w-4 h-4 mt-0.5 shrink-0 text-violet-700" />
+                  <span><b className="text-violet-800 tabular-nums">{p.numero}</b> {p.libelle} <span className="text-muted-foreground">— {p.domaine}{p.commentaires.length ? ` · ${p.commentaires.join(" · ")}` : ""}</span></span>
+                </li>
+              ))}
+            </ul>
+          )}
+          <p className="text-xs text-muted-foreground">Le cabinet coche ce qui ne marche pas dans le formulaire de vérification (menu « Formulaires ») ; « Actualiser » reprend ses dernières réponses. La liste de vérification ouverte ici garde sa saisie sur cet appareil seulement.</p>
+        </div>
+        <p className="text-xs text-muted-foreground">« Réalisé et en ligne » veut dire : écrit et présent dans la version en production. Un point coché par le cabinet dans le formulaire de vérification passe en « signalé ».</p>
       </div>
     </details>
   );
