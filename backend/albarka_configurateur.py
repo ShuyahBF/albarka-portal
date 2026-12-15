@@ -12,7 +12,11 @@ RUBRIQUES d'une ligne : catégorie, intitulé, quantité, prix de revient (unita
 FORMULE (donnée par le propriétaire) :  Coût = Prix de revient × (1 + marge / 100).
 Le TOTAL d'une ligne = quantité × coût. Une ligne est « unique » (investissement de départ) ou « mensuelle » (récurrent).
 
-DROITS : compte administrateur du portail UNIQUEMENT (le prix de revient et la marge ne regardent pas le cabinet).
+DROITS (lot 125, demande du propriétaire du 15/12/2026 : « visible que du super admin et du DG ») :
+  - compte administrateur du portail (super admin) : accès COMPLET (saisie, marge, prix de revient, deux impressions) ;
+  - DG du cabinet : CONSULTATION seulement — coûts et totaux, impression « version client » ; le serveur ne lui envoie
+    NI le prix de revient NI la marge (ils sont retirés de la réponse, pas seulement masqués à l'écran) ;
+  - tout autre compte (superviseur, direction, personnel, client) : refusé.
 La page à imprimer « version client » ne montre ni le prix de revient ni la marge.
 
 Pour un développeur WinDev : un seul enregistrement dans la collection `configurateur_couts` (comme un fichier de
@@ -188,9 +192,25 @@ def page_html(config: Dict[str, Any], version: str = "interne", maintenant: Opti
 # ───────────────────────── Accès aux données ─────────────────────────
 
 async def require_admin_portail(user: dict = Depends(get_current_user)) -> dict:
-    """Réservé au compte administrateur du portail : le prix de revient et la marge ne sont jamais montrés au cabinet."""
+    """Saisie réservée au compte administrateur du portail (super admin) : lui seul règle le prix de revient et la marge."""
     if not is_admin_account(user):
-        raise HTTPException(status_code=403, detail="Page réservée à l'administrateur du portail")
+        raise HTTPException(status_code=403, detail="Action réservée à l'administrateur du portail")
+    return user
+
+
+def niveau_acces(user: dict) -> str:
+    """Niveau d'accès au module : « complet » (super admin), « consultation » (DG), ou chaîne vide (aucun accès)."""
+    if is_admin_account(user):
+        return "complet"
+    if "dg" in (user.get("roles") or []):
+        return "consultation"
+    return ""
+
+
+async def require_lecture(user: dict = Depends(get_current_user)) -> dict:
+    """Lecture du module : super admin et DG uniquement (lot 125)."""
+    if not niveau_acces(user):
+        raise HTTPException(status_code=403, detail="Module réservé à l'administrateur du portail et au DG")
     return user
 
 
@@ -208,7 +228,21 @@ def _vue(config: Dict[str, Any]) -> Dict[str, Any]:
     """Ce que la page reçoit : la configuration, ses montants calculés, et les catégories déjà saisies (suggestions)."""
     categories = sorted({str(x.get("categorie") or "").strip() for x in config.get("lignes") or [] if str(x.get("categorie") or "").strip()},
                         key=str.lower)
-    return {"configuration": config, "calcul": calculer(config), "categories": categories}
+    return {"acces": "complet", "configuration": config, "calcul": calculer(config), "categories": categories}
+
+
+def _vue_consultation(config: Dict[str, Any]) -> Dict[str, Any]:
+    """Ce que reçoit le DG : coûts et totaux seulement. Le prix de revient, la marge et les sommes au prix de revient
+    sont RETIRÉS ici, côté serveur : ils ne quittent jamais le serveur pour ce compte."""
+    calcul = calculer(config)
+    sections = [{"periodicite": s["periodicite"], "titre": s["titre"], "total": s["total"],
+                 "lignes": [{"id": x.get("id"), "categorie": x.get("categorie"), "intitule": x.get("intitule"),
+                             "quantite": x.get("quantite"), "cout": x["cout"], "total": x["total"]} for x in s["lignes"]]}
+                for s in calcul["sections"]]
+    cumul = {k: calcul["global"][k] for k in ("initial", "mensuel", "recurrent", "total")}
+    return {"acces": "consultation",
+            "configuration": {"titre": config.get("titre"), "hypotheses": config.get("hypotheses") or "", "mois": calcul["mois"]},
+            "calcul": {"mois": calcul["mois"], "sections": sections, "global": cumul}, "categories": []}
 
 
 # ───────────────────────── Routes ─────────────────────────
@@ -231,8 +265,9 @@ class ConfigurationCorps(BaseModel):
 
 
 @router.get("")
-async def obtenir(user: dict = Depends(require_admin_portail)):
-    return _vue(await lire())
+async def obtenir(user: dict = Depends(require_lecture)):
+    config = await lire()
+    return _vue(config) if niveau_acces(user) == "complet" else _vue_consultation(config)
 
 
 @router.put("")
@@ -259,10 +294,13 @@ async def reinitialiser(user: dict = Depends(require_admin_portail)):
 
 
 @router.get("/page")
-async def page(version: str = "interne", user: dict = Depends(require_admin_portail)):
+async def page(version: str = "interne", user: dict = Depends(require_lecture)):
     """Page HTML à imprimer : jamais gardée en cache, type non deviné, isolée (bac à sable) ; « allow-modals » permet le bouton Imprimer."""
     if version not in ("interne", "client"):
         raise HTTPException(status_code=422, detail="Version attendue : interne ou client")
+    # Le DG n'imprime que la version client : la version interne porte le prix de revient et la marge
+    if version == "interne" and niveau_acces(user) != "complet":
+        raise HTTPException(status_code=403, detail="Version interne réservée à l'administrateur du portail")
     return Response(content=page_html(await lire(), version), media_type="text/html; charset=utf-8", headers={
         "Content-Disposition": f'inline; filename="albarka-configurateur-couts-{version}.html"',
         "X-Content-Type-Options": "nosniff", "Cache-Control": "private, no-store",

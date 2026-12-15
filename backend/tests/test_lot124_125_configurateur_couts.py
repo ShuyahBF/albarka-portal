@@ -23,6 +23,7 @@ import albarka_configurateur as cc  # noqa: E402
 USERS = {"admin": {"email": "admin@sawalismartsystems.com", "roles": ["superviseur"]},
          "sup": {"email": "sup@albarka.test", "roles": ["superviseur"]},
          "dg": {"email": "dg@albarka.test", "roles": ["dg"]},
+         "direction": {"email": "dir@albarka.test", "roles": ["direction"]},
          "client": {"email": "c@albarka.test", "roles": ["client"]}}
 ADMIN = {"X-User": "admin"}
 BASE = "/api/admin/configurateur-couts"
@@ -93,12 +94,39 @@ def test_page_client_sans_prix_de_revient_ni_marge():
 
 # ───────────────────────── Routes ─────────────────────────
 
-@pytest.mark.parametrize("qui,code", [("", 401), ("client", 403), ("dg", 403), ("sup", 403), ("admin", 200)])
-def test_reserve_au_compte_administrateur_du_portail(env, qui, code):
+@pytest.mark.parametrize("qui,code", [("", 401), ("client", 403), ("sup", 403), ("direction", 403), ("admin", 200)])
+def test_reserve_au_super_admin_et_au_dg(env, qui, code):
+    """Lot 125 : ni le client, ni un superviseur, ni la Direction n'ouvrent le module ; le super admin a tout."""
     entetes = {"X-User": qui} if qui else {}
     assert env.get(BASE, headers=entetes).status_code == code
     assert env.get(f"{BASE}/page", headers=entetes).status_code == code
+    assert env.get(f"{BASE}/page?version=client", headers=entetes).status_code == code
     assert env.post(f"{BASE}/reinitialiser", headers=entetes).status_code == code
+
+
+def test_le_dg_consulte_sans_prix_de_revient_ni_marge(env):
+    """Lot 125 : le DG voit les coûts et les totaux, imprime la version client, mais ne reçoit ni prix de revient ni marge
+    et ne peut rien modifier."""
+    DG = {"X-User": "dg"}
+    # Le super admin règle une marge de 25 % : le DG en voit l'effet (les coûts), pas la valeur
+    depart = env.get(BASE, headers=ADMIN).json()["configuration"]
+    env.put(BASE, headers=ADMIN, json={**{k: depart[k] for k in ("titre", "hypotheses", "mois", "lignes")}, "marge": 25})
+    r = env.get(BASE, headers=DG)
+    assert r.status_code == 200
+    vue = r.json()
+    assert vue["acces"] == "consultation" and vue["calcul"]["global"]["total"] == 5_785_000      # 4 628 000 × 1,25
+    scanner = next(x for s in vue["calcul"]["sections"] for x in s["lignes"] if "Scanner" in x["intitule"])
+    assert scanner["cout"] == 375_000 and scanner["total"] == 1_125_000
+    # Aucune trace du prix de revient ni de la marge dans la réponse entière
+    assert "prix_revient" not in r.text and "total_revient" not in r.text and "marge" not in r.text
+    # Impression : version client seulement
+    client = env.get(f"{BASE}/page?version=client", headers=DG)
+    assert client.status_code == 200 and "Prix de revient" not in client.text and "marge" not in client.text.lower()
+    assert env.get(f"{BASE}/page", headers=DG).status_code == 403
+    assert env.get(f"{BASE}/page?version=interne", headers=DG).status_code == 403
+    # Aucune écriture
+    assert env.post(f"{BASE}/reinitialiser", headers=DG).status_code == 403
+    assert env.put(BASE, headers=DG, json={"titre": "x", "marge": 0, "mois": 12, "lignes": []}).status_code == 403
 
 
 def test_premiere_lecture_puis_enregistrement_et_retour_au_depart(env):

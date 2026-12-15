@@ -171,8 +171,8 @@ const STAFF_MENU = [
   { to: "/admin/outils-numeriques/gestion", label: "Gestion des outils", icon: SlidersHorizontal, superAdminOnly: true },
   // Lot 13.2 : sauvegardes de la base — compte admin du portail UNIQUEMENT
   { to: "/admin/sauvegardes", label: "Sauvegardes", icon: DatabaseBackup, superAdminOnly: true },
-  // Lot 124 : configurateur de coûts des missions de terrain (prix de revient, marge) — compte admin du portail UNIQUEMENT
-  { to: "/admin/configurateur-couts", label: "Configurateur de coûts", icon: Calculator, superAdminOnly: true, depuis: "2026-12-15" },
+  // Lots 124 et 125 : configurateur de coûts des missions de terrain — compte admin du portail (accès complet) et DG (consultation) UNIQUEMENT
+  { to: "/admin/configurateur-couts", label: "Configurateur de coûts", icon: Calculator, adminPortailOuDg: true, depuis: "2026-12-15" },
   // Lot 9 : outils à télécharger, pour tout collaborateur
   { to: "/admin/outils-numeriques", label: "Outils Numériques", icon: HardDriveDownload, end: true, alwaysAllowed: true },
   // Lot 89 : enrôlement des empreintes digitales — DG uniquement (fonction activée par le super-admin)
@@ -217,6 +217,8 @@ function allowedFor(link, roles, email = "") {
   if (link.dgOnly) return roles.includes("dg");
   // Lot 100 : réservé au DG ET au super-admin
   if (link.dgOuSuper) return roles.includes("dg") || roles.includes("superviseur");
+  // Lot 125 : réservé au compte admin du portail ET au DG (ni superviseur, ni Direction)
+  if (link.adminPortailOuDg) return (email || "").toLowerCase() === ADMIN_ACCOUNT_EMAIL || roles.includes("dg");
   // Réservé au compte admin du portail, quel que soit le rôle
   if (link.superAdminOnly) return (email || "").toLowerCase() === ADMIN_ACCOUNT_EMAIL;
   if (link.alwaysAllowed) return true;

@@ -71,7 +71,7 @@ import AdminClientSpace from "@/pages/admin/AdminClientSpace";
 import AdminTemplates from "@/pages/admin/AdminTemplates";
 import AdminOutilsNumeriques from "@/pages/admin/AdminOutilsNumeriques";
 import AdminSauvegardes from "@/pages/admin/AdminSauvegardes";
-import ConfigurateurCouts from "@/pages/admin/ConfigurateurCouts";   // lot 124 : configurateur de coûts (compte admin du portail)
+import ConfigurateurCouts from "@/pages/admin/ConfigurateurCouts";   // lots 124 et 125 : configurateur de coûts (compte admin du portail et DG)
 import VerifyDocument from "@/pages/public/VerifyDocument";
 import { AdminDashboard, AdminDocuments, AdminMissions, AdminEcheances } from "@/pages/admin/AdminShared";
 
@@ -186,7 +186,7 @@ function App() {
             <Route path="outils-numeriques/gestion" element={<AdminOutilsNumeriques />} />
             {/* Lot 13.2 : sauvegardes de la base — compte admin du portail uniquement */}
             <Route path="sauvegardes" element={<AdminSauvegardes />} />
-            {/* Lot 124 : configurateur de coûts des missions de terrain — compte admin du portail uniquement */}
+            {/* Lots 124 et 125 : configurateur de coûts des missions de terrain — compte admin du portail et DG uniquement */}
             <Route path="configurateur-couts" element={<ConfigurateurCouts />} />
             <Route path="mon-compte" element={<MyAccount />} />
           </Route>
