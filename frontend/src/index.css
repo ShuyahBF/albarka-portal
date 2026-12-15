@@ -311,3 +311,35 @@ body.portal-ui main table tbody td button:has(> svg:only-child) {
     overflow: visible !important;
   }
 }
+
+
+/* ───────── Onglets : onglet ACTIF mis en valeur (règle du propriétaire, 15/12/2026, lot 134) ─────────
+   Sur TOUS les onglets du portail (composant Tabs et tout bouton role="tab") : l'onglet actif SEUL a un fond
+   bleu marine, un texte blanc en gras et un petit trait de couleur sous son texte ; les autres restent sobres.
+   Un onglet est actif s'il porte aria-selected="true" ou data-state="active". */
+[role="tab"][aria-selected="true"],
+[role="tab"][data-state="active"] {
+  position: relative;
+  background-color: #0A1E3D !important;      /* bleu marine */
+  color: #ffffff !important;
+  font-weight: 700 !important;
+  border-color: transparent !important;       /* plus de filet sur toute la largeur : seul le trait sous le texte reste */
+  border-radius: 6px 6px 0 0;
+}
+/* Texte et pictogrammes de l'onglet actif : blancs, même s'ils portaient une couleur */
+[role="tab"][aria-selected="true"] :is(span, svg, strong, small),
+[role="tab"][data-state="active"] :is(span, svg, strong, small) {
+  color: #ffffff !important;
+}
+/* Le petit trait de couleur, sous le texte de l'onglet actif seulement */
+[role="tab"][aria-selected="true"]::after,
+[role="tab"][data-state="active"]::after {
+  content: "";
+  position: absolute;
+  left: 0.85rem;
+  right: 0.85rem;
+  bottom: 3px;
+  height: 2px;
+  border-radius: 1px;
+  background-color: #f6a35b;                  /* orange clair du portail */
+}

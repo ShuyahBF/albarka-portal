@@ -113,3 +113,10 @@
 - MISE À JOUR par le cabinet (lot 122) : le formulaire de vérification transmis par SAWALI se reconnaît à ses champs `s<i>_<j>_ko` (cases : ce qui ne marche pas) et `…_com` ;
   un point coché compté « en ligne » devient « signalé » (violet) ; dernière réponse de CHAQUE répondant, réunies ; le pourcentage = en ligne et non signalé.
   Les numéros du référentiel et ceux des options du formulaire doivent rester identiques. Tests : `tests/test_lot121_niveau_realisation.py`.
+
+## Onglets : onglet actif mis en valeur (règle du propriétaire, 15/12/2026 : « Pour les onglets j'avais fait une règle sur Loois hier. Il faut la généraliser »)
+- Sur TOUTES les plateformes et applications (web, WinForms, Android), dans tout jeu d'onglets : l'onglet ACTIF, et lui seul, a une police BLANCHE EN GRAS sur fond BLEU MARINE (`#0A1E3D`),
+  avec un petit trait de couleur sous son texte (seulement sous le texte de l'onglet actif, pas sur toute la largeur de la barre). Les autres onglets restent sobres (texte foncé, fond clair ou transparent).
+- Mise en œuvre globale, une seule fois par plateforme : web = feuille de style générale (onglet actif = `aria-selected="true"` ou `data-state="active"` sur `role="tab"`) ;
+  WinForms = dessin de l'onglet par le programme (modèle : Loois `FormControleVentes.StyliserOnglets`, 14/12/2026). Modèle web : ALBARKA `frontend/src/index.css` (lot 134).
+- Tout écran créé ou retouché applique la règle ; les écrans existants suivent lot par lot.
