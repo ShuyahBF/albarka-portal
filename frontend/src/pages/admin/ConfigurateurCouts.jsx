@@ -69,7 +69,7 @@ export default function ConfigurateurCouts({ parametrage = false }) {
 
   // Lot 128 — CONSULTATION (DG, ou super admin depuis le portail) : durée, agents et pièces se règlent pour voir l'impact
   // sur les coûts. C'est une simulation : le serveur recalcule (il est seul à connaître les prix), rien n'est enregistré.
-  // Lot 129 : chaque scénario garde ses valeurs essayées tant que la page reste ouverte.
+  // Lot 129 : chaque scénario garde ses valeurs essayées tant que la page reste ouverte (lot 130 : puis « Enregistrer »).
   const [essais, setEssais] = useState({});            // { numéro de scénario: valeurs essayées } ; absent = valeurs enregistrées
   const essai = essais[scenario] || null;
   const setEssai = (valeur) => setEssais((tous) => ({ ...tous, [scenario]: typeof valeur === "function" ? valeur(tous[scenario] || null) : valeur }));
@@ -86,6 +86,21 @@ export default function ConfigurateurCouts({ parametrage = false }) {
     return () => clearTimeout(minuteur);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [essai, scenario]);
+  // Lot 130 — le DG (ou le super admin depuis le portail) ENREGISTRE ses réglages pour ce scénario : durée, agents,
+  // clients, pièces. Jamais « en silence » : bouton « Enregistrer » et mention « Modifié, non enregistré » (règle 15).
+  const enregistrerEssai = async () => {
+    if (!essai || !essaiValide(essai)) return;
+    setOccupe(true);
+    const attente = toast.loading("Enregistrement des réglages en cours…");
+    try {
+      const v = parametresEssai(essai);
+      const { data } = await apiClient.put("/admin/configurateur-couts/hypotheses", { mois: v.mois, agents: v.agents, clients: v.clients, pieces: v.pieces }, { params: { scenario } });
+      setCalculServeur(data.calcul); setConfig(data.configuration);
+      depart.current = { mois: data.configuration.mois, agents: data.configuration.agents, clients: data.configuration.clients, pieces: data.configuration.pieces };
+      setEssai(null);
+      toast.success("Réglages enregistrés pour ce scénario", { id: attente });
+    } catch (e) { toast.error(extractError(e, "Enregistrement impossible"), { id: attente }); } finally { setOccupe(false); }
+  };
   const essayer = (cle, valeur) => setEssai((v) => ({ ...(v || depart.current), [cle]: valeur }));
 
   // Enregistrement : les nombres saisis en texte sont convertis, puis le serveur renvoie le chiffrage tel qu'il l'a gardé
@@ -217,11 +232,15 @@ export default function ConfigurateurCouts({ parametrage = false }) {
         <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
           <span>{essai && !essaiValide(essai)
             ? <span className="font-semibold text-red-700">Valeurs attendues : 1 à 1 000 agents, 0 à 1 000 000 clients, 0 à 10 000 000 pièces, 1 à 120 mois.</span>
-            : "Simulation propre à ce scénario : changez une valeur pour voir l'impact sur les coûts. Rien n'est enregistré."}</span>
+            : (essai ? <span className="font-semibold text-orange-700" data-testid="essai-modifie">Modifié, non enregistré</span>
+              : "Changez une valeur pour voir l'impact sur les coûts de ce scénario, puis enregistrez vos réglages.")}</span>
           {essai && (
-            <button type="button" className="inline-flex items-center gap-1 font-semibold text-emerald-800 hover:underline" onClick={() => { setEssai(null); apiClient.get("/admin/configurateur-couts", { params: { vue: "consultation", scenario } }).then(({ data }) => setCalculServeur(data.calcul)).catch(() => {}); }} data-testid="essai-depart">
-              <RotateCcw className="h-3.5 w-3.5" /> Valeurs de départ
-            </button>
+            <span className="flex flex-wrap items-center gap-3">
+              <button type="button" className="inline-flex items-center gap-1 font-semibold text-slate-600 hover:underline" onClick={() => { setEssai(null); apiClient.get("/admin/configurateur-couts", { params: { vue: "consultation", scenario } }).then(({ data }) => setCalculServeur(data.calcul)).catch(() => {}); }} data-testid="essai-depart">
+                <RotateCcw className="h-3.5 w-3.5" /> Annuler
+              </button>
+              <Button size="sm" className="bg-[#0F6B4A] hover:bg-[#0A4E36] text-white" disabled={occupe || !essaiValide(essai)} onClick={enregistrerEssai} data-testid="essai-enregistrer"><Save className="w-4 h-4 mr-1" /> Enregistrer</Button>
+            </span>
           )}
         </div>
       </div>
