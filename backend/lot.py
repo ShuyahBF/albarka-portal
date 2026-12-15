@@ -7,5 +7,5 @@
 # Effet voulu : ce fichier étant dans le dossier backend, sa modification force
 # Render à redéployer le serveur, ce qui incrémente aussi le numéro de version
 # (1.N, compteur de déploiements, voir version_deploiement.py).
-LOT = "123"
-LOT_LIBELLE = "Information du DG à sa connexion : un paiement reçu est annoncé tant qu'il n'a pas été vu, même si son SMS est arrivé ou a été associé après coup."
+LOT = "124"
+LOT_LIBELLE = "Configurateur de coûts des missions de terrain (compte administrateur du portail) : catégorie, intitulé, quantité, prix de revient, coût avec marge, impression."

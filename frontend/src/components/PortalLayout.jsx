@@ -171,6 +171,8 @@ const STAFF_MENU = [
   { to: "/admin/outils-numeriques/gestion", label: "Gestion des outils", icon: SlidersHorizontal, superAdminOnly: true },
   // Lot 13.2 : sauvegardes de la base — compte admin du portail UNIQUEMENT
   { to: "/admin/sauvegardes", label: "Sauvegardes", icon: DatabaseBackup, superAdminOnly: true },
+  // Lot 124 : configurateur de coûts des missions de terrain (prix de revient, marge) — compte admin du portail UNIQUEMENT
+  { to: "/admin/configurateur-couts", label: "Configurateur de coûts", icon: Calculator, superAdminOnly: true, depuis: "2026-12-15" },
   // Lot 9 : outils à télécharger, pour tout collaborateur
   { to: "/admin/outils-numeriques", label: "Outils Numériques", icon: HardDriveDownload, end: true, alwaysAllowed: true },
   // Lot 89 : enrôlement des empreintes digitales — DG uniquement (fonction activée par le super-admin)
