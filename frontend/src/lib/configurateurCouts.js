@@ -3,11 +3,23 @@
   Mêmes règles que le serveur (backend/albarka_configurateur.py) :
     Coût = Prix de revient × (1 + marge / 100), arrondi au franc ;  Total d'une ligne = quantité × coût.
   Une ligne est « unique » (investissement de départ) ou « mensuel » (récurrent chaque mois).
+  Lot 128 : la quantité d'une ligne est comptée telle quelle (« fixe »), PAR AGENT (« agent ») ou POUR 1 000 PIÈCES par
+  mois (« pieces ») ; quantité retenue = quantité × 1, × agents, ou × pièces / 1 000.
 */
 export const PERIODICITES = [
   { code: "unique", libelle: "Unique (investissement initial)", titre: "Investissement initial" },
   { code: "mensuel", libelle: "Mensuelle (coût récurrent)", titre: "Coûts récurrents, par mois" },
 ];
+
+// Lot 128 — façon de compter la quantité d'une ligne (liste déroulante de la fenêtre de saisie)
+export const BASES = [
+  { code: "fixe", libelle: "Fixe (quantité telle quelle)", court: "" },
+  { code: "agent", libelle: "Par agent", court: "par agent" },
+  { code: "pieces", libelle: "Pour 1 000 pièces par mois", court: "pour 1 000 pièces" },
+];
+
+/** Facteur d'une base : 1, nombre d'agents, ou pièces par mois / 1 000 (base inconnue = fixe). */
+export const facteur = (base, agents, pieces) => (base === "agent" ? nombre(agents) : base === "pieces" ? nombre(pieces) / 1000 : 1);
 
 /** Nombre saisi (« 12 500 », « 12,5 ») → nombre ; vide ou illisible → 0. */
 export const nombre = (v) => {
@@ -22,12 +34,15 @@ export const cout = (prixRevient, marge) => Math.round(Math.round(nombre(prixRev
 export function calculer(config) {
   const marge = nombre(config?.marge);
   const mois = Math.max(1, Math.round(nombre(config?.mois) || 12));
+  const agents = config?.agents ?? 3;
+  const pieces = config?.pieces ?? 3000;
   const sections = PERIODICITES.map((p) => {
     const lignes = (config?.lignes || [])
       .filter((l) => (l.periodicite || "unique") === p.code)
       .map((l) => {
         const c = cout(l.prix_revient, marge);
-        return { ...l, cout: c, total: Math.round(nombre(l.quantite) * c), total_revient: Math.round(nombre(l.quantite) * nombre(l.prix_revient)) };
+        const q = nombre(l.quantite) * facteur(l.base, agents, pieces);          // quantité RETENUE
+        return { ...l, quantite_retenue: Math.round(q * 100) / 100, cout: c, total: Math.round(q * c), total_revient: Math.round(q * nombre(l.prix_revient)) };
       })
       .sort((a, b) => String(a.categorie || "").localeCompare(String(b.categorie || ""), "fr", { sensitivity: "base" })
         || String(a.intitule || "").localeCompare(String(b.intitule || ""), "fr", { sensitivity: "base" }));

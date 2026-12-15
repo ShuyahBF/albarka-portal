@@ -20,7 +20,7 @@ jest.mock("@/lib/configurateurCouts", () => jest.requireActual("../../lib/config
 import ConfigurateurCouts from "./ConfigurateurCouts";
 
 // Configuration d'essai : une ligne d'investissement et une ligne mensuelle d'hébergement
-const CONFIG = { titre: "Essai", hypotheses: "3 agents", marge: 0, mois: 12, lignes: [
+const CONFIG = { titre: "Essai", agents: 3, clients: 60, pieces: 3000, marge: 0, mois: 12, lignes: [
   { id: "a", categorie: "Matériel de terrain", intitule: "Scanner", quantite: 3, prix_revient: 300000, periodicite: "unique" },
   { id: "b", categorie: "Hébergement", intitule: "Render", quantite: 1, prix_revient: 18000, periodicite: "mensuel" },
 ] };
@@ -53,7 +53,7 @@ test("les lignes s'affichent avec leurs totaux, et la marge recalcule le coût",
 
 test("lots 125 et 126 — le DG consulte : prix total de chaque ligne, ni prix de revient, ni marge, ni saisie", async () => {
   // Réponse du serveur pour le DG : montants déjà calculés, sans prix de revient ni marge
-  mockGet.mockResolvedValue({ data: { acces: "consultation", configuration: { titre: "Essai", hypotheses: "3 agents", mois: 12 },
+  mockGet.mockResolvedValue({ data: { acces: "consultation", configuration: { titre: "Essai", mois: 12, agents: 3, pieces: 3000 },
     calcul: { mois: 12, global: { initial: 1125000, mensuel: 22500, recurrent: 270000, total: 1395000 }, sections: [
       { periodicite: "unique", titre: "Investissement initial", total: 1125000, lignes: [{ id: "a", categorie: "Matériel de terrain", intitule: "Scanner", quantite: 3, total: 1125000 }] },
       { periodicite: "mensuel", titre: "Coûts récurrents, par mois", total: 22500, lignes: [{ id: "b", categorie: "Hébergement", intitule: "Render", quantite: 1, total: 22500 }] },
@@ -63,6 +63,8 @@ test("lots 125 et 126 — le DG consulte : prix total de chaque ligne, ni prix d
   await act(async () => { racine.render(<ConfigurateurCouts />); });
   await act(() => new Promise((r) => setTimeout(r, 30)));
   const texte = conteneur.textContent.replace(/[\u202f\u00a0]/g, " ");
+  // Lot 127 : l'écran du portail demande la consultation au serveur (même pour le super admin)
+  expect(mockGet).toHaveBeenLastCalledWith("/admin/configurateur-couts", { params: { vue: "consultation" } });
   expect(texte).toContain("Scanner");
   expect(texte).toContain("Prix total");
   expect(texte).toContain("1 125 000");
@@ -77,7 +79,20 @@ test("lots 125 et 126 — le DG consulte : prix total de chaque ligne, ni prix d
   expect(conteneur.querySelector('[aria-label^="Modifier"]')).toBeNull();
   // Il reste un seul bouton : l'impression
   expect([...conteneur.querySelectorAll("button")].map((b) => b.textContent.trim())).toEqual(["Imprimer"]);
-  // Lot 127 : l'écran du portail demande la consultation au serveur (même pour le super admin)
-  expect(mockGet).toHaveBeenLastCalledWith("/admin/configurateur-couts", { params: { vue: "consultation" } });
+  // Lot 128 : la mention sous le titre (titre du chiffrage, formule) n'est pas affichée en consultation
+  expect(texte).not.toContain("Essai");
+  expect(texte).not.toContain("Montants en FCFA");
+  // Lot 128 : le bloc d'hypothèses porte durée, agents et pièces ; changer une valeur relance le calcul du serveur
+  expect(conteneur.querySelector('[data-testid="essai-mois"]').value).toBe("12");
+  expect(conteneur.querySelector('[data-testid="essai-pieces"]').value).toBe("3000");
+  mockGet.mockClear();
+  mockGet.mockResolvedValue({ data: { calcul: { mois: 12, global: { initial: 1875000, mensuel: 22500, recurrent: 270000, total: 2145000 }, sections: [
+    { periodicite: "unique", titre: "Investissement initial", total: 1875000, lignes: [{ id: "a", categorie: "Matériel de terrain", intitule: "Scanner", quantite: 5, total: 1875000 }] },
+    { periodicite: "mensuel", titre: "Coûts récurrents, par mois", total: 22500, lignes: [] }] } } });
+  await saisir(conteneur.querySelector('[data-testid="essai-agents"]'), "5");
+  await act(() => new Promise((r) => setTimeout(r, 450)));
+  expect(mockGet).toHaveBeenCalledWith("/admin/configurateur-couts", { params: { vue: "consultation", agents: 5, pieces: 3000, mois: 12 } });
+  expect(conteneur.textContent.replace(/[\u202f\u00a0]/g, " ")).toContain("2 145 000");
+  expect(conteneur.textContent).toContain("Valeurs de départ");
   act(() => racine.unmount());
 });

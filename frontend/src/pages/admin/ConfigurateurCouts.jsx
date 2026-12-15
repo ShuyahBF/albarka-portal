@@ -7,15 +7,15 @@
   (version interne avec prix de revient et marge, ou version client sans eux).
   API : /admin/configurateur-couts (backend/albarka_configurateur.py). Calculs : lib/configurateurCouts.js.
 */
-import React, { useEffect, useMemo, useState } from "react";
-import { Calculator, Pencil, Percent, Plus, Printer, RotateCcw, Save, Trash2, Hash, Tag, FileText, Coins, CalendarClock } from "lucide-react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
+import { Calculator, Pencil, Percent, Plus, Printer, RotateCcw, Save, Trash2, Hash, Tag, FileText, Coins, CalendarClock, Users, Building2, Files } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { apiClient, extractError } from "@/lib/api";
-import { PERIODICITES, calculer, categories, cout, fr, nombre } from "@/lib/configurateurCouts";
+import { BASES, PERIODICITES, facteur, calculer, categories, cout, fr, nombre } from "@/lib/configurateurCouts";
 
-const LIGNE_VIDE = { categorie: "", intitule: "", quantite: "1", prix_revient: "", periodicite: "unique" };
+const LIGNE_VIDE = { categorie: "", intitule: "", quantite: "1", prix_revient: "", periodicite: "unique", base: "fixe" };
 const champ = "w-full rounded-md border border-slate-300 bg-white pl-9 pr-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-600 focus:border-emerald-600";
 
 /** Un champ de la fenêtre : libellé AU-DESSUS, pictogramme dans le champ, astérisque si obligatoire, aide dessous (règle 16). */
@@ -45,7 +45,7 @@ export default function ConfigurateurCouts({ parametrage = false }) {
 
   // Lecture du chiffrage enregistré (le serveur crée le chiffrage de départ à la première ouverture)
   useEffect(() => {
-    apiClient.get("/admin/configurateur-couts", { params: parametrage ? {} : { vue: "consultation" } }).then(({ data }) => { setAcces(data.acces || "complet"); setCalculServeur(data.calcul); setConfig(data.configuration); }).catch((e) => setErreur(extractError(e, "Accès refusé")));
+    apiClient.get("/admin/configurateur-couts", { params: parametrage ? {} : { vue: "consultation" } }).then(({ data }) => { setAcces(data.acces || "complet"); setCalculServeur(data.calcul); setConfig(data.configuration); depart.current = { mois: data.configuration.mois, agents: data.configuration.agents, pieces: data.configuration.pieces }; }).catch((e) => setErreur(extractError(e, "Accès refusé")));
   }, [parametrage]);
 
   // Tout est recalculé à l'écran à chaque changement (marge, mois, lignes)
@@ -56,13 +56,30 @@ export default function ConfigurateurCouts({ parametrage = false }) {
 
   const changer = (cle, valeur) => { setConfig((c) => ({ ...c, [cle]: valeur })); setModifie(true); };
 
+  // Lot 128 — CONSULTATION (DG, ou super admin depuis le portail) : durée, agents et pièces se règlent pour voir l'impact
+  // sur les coûts. C'est une simulation : le serveur recalcule (il est seul à connaître les prix), rien n'est enregistré.
+  const [essai, setEssai] = useState(null);            // valeurs essayées à l'écran ; null = valeurs enregistrées
+  const depart = useRef(null);                         // valeurs enregistrées, pour « Valeurs de départ »
+  const parametresEssai = (v) => ({ vue: "consultation", agents: Math.round(nombre(v.agents)), pieces: Math.round(nombre(v.pieces)), mois: Math.round(nombre(v.mois)) });
+  const essaiValide = (v) => nombre(v.agents) >= 1 && nombre(v.agents) <= 1000 && nombre(v.pieces) >= 0 && nombre(v.pieces) <= 10000000 && nombre(v.mois) >= 1 && nombre(v.mois) <= 120;
+  useEffect(() => {
+    if (!essai || !essaiValide(essai)) return undefined;
+    // Attente courte : un seul appel quand la saisie s'arrête, pas un par touche
+    const minuteur = setTimeout(() => {
+      apiClient.get("/admin/configurateur-couts", { params: parametresEssai(essai) })
+        .then(({ data }) => setCalculServeur(data.calcul)).catch((e) => toast.error(extractError(e, "Calcul impossible")));
+    }, 350);
+    return () => clearTimeout(minuteur);
+  }, [essai]);
+  const essayer = (cle, valeur) => setEssai((v) => ({ ...(v || depart.current), [cle]: valeur }));
+
   // Enregistrement : les nombres saisis en texte sont convertis, puis le serveur renvoie le chiffrage tel qu'il l'a gardé
   const enregistrer = async () => {
     setOccupe(true);
     const attente = toast.loading("Enregistrement du chiffrage en cours…");
     try {
       const { data } = await apiClient.put("/admin/configurateur-couts", {
-        titre: config.titre, hypotheses: config.hypotheses || "", marge: nombre(config.marge), mois: Math.max(1, Math.round(nombre(config.mois))),
+        titre: config.titre, agents: Math.max(1, Math.round(nombre(config.agents))), clients: Math.max(0, Math.round(nombre(config.clients))), pieces: Math.max(0, Math.round(nombre(config.pieces))), marge: nombre(config.marge), mois: Math.max(1, Math.round(nombre(config.mois))),
         lignes: config.lignes.map((l) => ({ ...l, quantite: nombre(l.quantite), prix_revient: nombre(l.prix_revient) })),
       });
       setConfig(data.configuration); setModifie(false);
@@ -85,7 +102,7 @@ export default function ConfigurateurCouts({ parametrage = false }) {
   const imprimer = async (version) => {
     const attente = toast.loading("Préparation de la page à imprimer en cours…");
     try {
-      const { data } = await apiClient.get("/admin/configurateur-couts/page", { params: { version }, responseType: "blob" });
+      const { data } = await apiClient.get("/admin/configurateur-couts/page", { params: version === "total" && essai && essaiValide(essai) ? { ...parametresEssai(essai), version, vue: undefined } : { version }, responseType: "blob" });
       window.open(URL.createObjectURL(new Blob([data], { type: "text/html" })), "_blank");
       toast.success("Page ouverte : bouton « Imprimer » en haut de la page", { id: attente });
     } catch (e) { toast.error(extractError(e, "Page indisponible"), { id: attente }); }
@@ -113,7 +130,8 @@ export default function ConfigurateurCouts({ parametrage = false }) {
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h1 className="text-2xl font-semibold flex items-center gap-2"><Calculator className="w-6 h-6 text-[#0F6B4A]" /> Configurateur de coûts</h1>
-          <p className="text-sm text-muted-foreground mt-1 max-w-3xl">{config.titre}. {complet ? "Coût = Prix de revient × (1 + marge / 100) ; total d'une ligne = quantité × coût. " : ""}Montants en FCFA.{!complet && config.hypotheses ? ` Hypothèses : ${config.hypotheses}.` : ""}</p>
+          {/* Lot 128 : cette mention (titre du chiffrage, formule) n'est affichée qu'au super admin, dans Paramètres */}
+          {complet && <p className="text-sm text-muted-foreground mt-1 max-w-3xl">{config.titre}. Coût = Prix de revient × (1 + marge / 100) ; total d'une ligne = quantité × coût. Montants en FCFA.</p>}
         </div>
         <div className="flex flex-wrap items-center gap-2">
           {modifie && <span className="text-xs font-semibold text-orange-700" data-testid="configurateur-modifie">Modifié, non enregistré</span>}
@@ -130,19 +148,48 @@ export default function ConfigurateurCouts({ parametrage = false }) {
         </div>
       </div>
 
-      {/* Paramètres du chiffrage */}
-      {complet && (
-      <div className="albarka-card p-4 grid gap-4 md:grid-cols-4 border-l-4 border-l-emerald-600">
+      {/* Paramètres du chiffrage (lot 128) — super admin dans Paramètres : tout le bloc, enregistré.
+          Consultation (DG, ou super admin depuis le portail) : durée, agents et pièces seulement, en simulation. */}
+      {complet ? (
+      <div className="albarka-card p-4 grid gap-4 md:grid-cols-5 border-l-4 border-l-emerald-600">
         <Champ libelle="Marge (%)" icone={Percent} obligatoire aide="Appliquée à toutes les lignes">
           <input className={`${champ} text-right tabular-nums`} inputMode="decimal" value={config.marge} onChange={(e) => changer("marge", e.target.value)} data-testid="configurateur-marge" />
         </Champ>
         <Champ libelle="Durée (mois)" icone={CalendarClock} obligatoire aide="Pour le coût global">
           <input className={`${champ} text-right tabular-nums`} inputMode="numeric" value={config.mois} onChange={(e) => changer("mois", e.target.value)} />
         </Champ>
-        <div className="md:col-span-2">
-          <Champ libelle="Hypothèses" icone={FileText} aide="Rappelées en tête de la page imprimée">
-            <input className={champ} value={config.hypotheses || ""} maxLength={300} onChange={(e) => changer("hypotheses", e.target.value)} />
+        <Champ libelle="Agents" icone={Users} obligatoire aide="Hypothèse : lignes « par agent »">
+          <input className={`${champ} text-right tabular-nums`} inputMode="numeric" value={config.agents ?? ""} onChange={(e) => changer("agents", e.target.value)} data-testid="configurateur-agents" />
+        </Champ>
+        <Champ libelle="Clients" icone={Building2} aide="Hypothèse rappelée à l'impression">
+          <input className={`${champ} text-right tabular-nums`} inputMode="numeric" value={config.clients ?? ""} onChange={(e) => changer("clients", e.target.value)} />
+        </Champ>
+        <Champ libelle="Pièces par mois" icone={Files} obligatoire aide="Hypothèse : lignes « pour 1 000 pièces »">
+          <input className={`${champ} text-right tabular-nums`} inputMode="numeric" value={config.pieces ?? ""} onChange={(e) => changer("pieces", e.target.value)} data-testid="configurateur-pieces" />
+        </Champ>
+      </div>
+      ) : (
+      <div className="albarka-card p-4 border-l-4 border-l-emerald-600" data-testid="configurateur-hypotheses">
+        <div className="grid gap-4 md:grid-cols-3">
+          <Champ libelle="Durée (mois)" icone={CalendarClock} obligatoire aide="Pour le coût global">
+            <input className={`${champ} text-right tabular-nums`} inputMode="numeric" value={(essai || config).mois ?? ""} onChange={(e) => essayer("mois", e.target.value)} data-testid="essai-mois" />
           </Champ>
+          <Champ libelle="Hypothèse : agents" icone={Users} obligatoire aide="Nombre d'agents en mission">
+            <input className={`${champ} text-right tabular-nums`} inputMode="numeric" value={(essai || config).agents ?? ""} onChange={(e) => essayer("agents", e.target.value)} data-testid="essai-agents" />
+          </Champ>
+          <Champ libelle="Hypothèse : pièces par mois" icone={Files} obligatoire aide="Pièces comptables scannées chaque mois">
+            <input className={`${champ} text-right tabular-nums`} inputMode="numeric" value={(essai || config).pieces ?? ""} onChange={(e) => essayer("pieces", e.target.value)} data-testid="essai-pieces" />
+          </Champ>
+        </div>
+        <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
+          <span>{essai && !essaiValide(essai)
+            ? <span className="font-semibold text-red-700">Valeurs attendues : 1 à 1 000 agents, 0 à 10 000 000 pièces, 1 à 120 mois.</span>
+            : "Simulation : changez une valeur pour voir l'impact sur les coûts. Rien n'est enregistré."}</span>
+          {essai && (
+            <button type="button" className="inline-flex items-center gap-1 font-semibold text-emerald-800 hover:underline" onClick={() => { setEssai(null); apiClient.get("/admin/configurateur-couts", { params: { vue: "consultation" } }).then(({ data }) => setCalculServeur(data.calcul)).catch(() => {}); }} data-testid="essai-depart">
+              <RotateCcw className="h-3.5 w-3.5" /> Valeurs de départ
+            </button>
+          )}
         </div>
       </div>
       )}
@@ -169,7 +216,7 @@ export default function ConfigurateurCouts({ parametrage = false }) {
                   <tr key={l.id} className="border-b last:border-0">
                     <td className="p-3 text-slate-700">{l.categorie}</td>
                     <td className="p-3 font-medium">{l.intitule}</td>
-                    <td className="p-3 text-right tabular-nums">{fr(l.quantite)}</td>
+                    <td className="p-3 text-right tabular-nums">{fr(complet ? l.quantite_retenue : l.quantite)}{complet && l.base && l.base !== "fixe" && <span className="block text-[11px] text-muted-foreground">{fr(l.quantite)} {BASES.find((b) => b.code === l.base)?.court}</span>}</td>
                     {complet && <td className="p-3 text-right tabular-nums text-sky-800">{fr(l.prix_revient)}</td>}
                     {complet && <td className="p-3 text-right tabular-nums text-emerald-800">{fr(l.cout)}</td>}
                     <td className="p-3 text-right tabular-nums font-semibold">{fr(l.total)}</td>
@@ -242,6 +289,13 @@ export default function ConfigurateurCouts({ parametrage = false }) {
                   </div>
                 </div>
                 <div className="grid gap-4 md:grid-cols-3 border-l-4 border-l-sky-600 pl-3">
+                  <div className="md:col-span-3">
+                    <Champ libelle="Quantité comptée" icone={Users} obligatoire aide="Par agent ou pour 1 000 pièces : la ligne suit le nombre d'agents ou de pièces">
+                      <select className={champ} value={saisie.base || "fixe"} onChange={(e) => setSaisie({ ...saisie, base: e.target.value })} data-testid="ligne-base">
+                        {BASES.map((b) => <option key={b.code} value={b.code}>{b.libelle}</option>)}
+                      </select>
+                    </Champ>
+                  </div>
                   <Champ libelle="Quantité" icone={Hash} obligatoire>
                     <input className={`${champ} text-right tabular-nums`} inputMode="decimal" value={saisie.quantite} placeholder="1" onChange={(e) => setSaisie({ ...saisie, quantite: e.target.value })} />
                   </Champ>
@@ -251,7 +305,7 @@ export default function ConfigurateurCouts({ parametrage = false }) {
                   <div>
                     <span className="text-xs font-semibold text-slate-700">Coût (marge {fr(config.marge)} %)</span>
                     <p className="mt-1 rounded-md bg-emerald-50 px-3 py-2 text-right text-sm font-semibold tabular-nums text-emerald-900" data-testid="ligne-cout">{fr(cout(saisie.prix_revient, config.marge))}</p>
-                    <span className="mt-1 block text-xs text-muted-foreground">Total : {fr(Math.round(nombre(saisie.quantite) * cout(saisie.prix_revient, config.marge)))}</span>
+                    <span className="mt-1 block text-xs text-muted-foreground">Total : {fr(Math.round(nombre(saisie.quantite) * facteur(saisie.base, config.agents, config.pieces) * cout(saisie.prix_revient, config.marge)))}</span>
                   </div>
                 </div>
               </div>
