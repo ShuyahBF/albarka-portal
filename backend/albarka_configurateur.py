@@ -29,6 +29,12 @@ et de pièces depuis ce bloc pour en voir l'impact sur les coûts ») :
   - le DG (et le super admin depuis le portail) règle durée, agents et pièces : c'est une SIMULATION, recalculée par le
     serveur (`?agents=&pieces=&mois=`) et jamais enregistrée. Seul le super admin enregistre, dans Paramètres.
 
+SCÉNARIOS (lot 129, demande du propriétaire du 15/12/2026 : « des onglets donc 3 scénarios, 3 maximum, chacun avec sa
+configuration et ses coûts ; au départ tous les mêmes ») :
+  - l'enregistrement garde `scenarios` : 3 chiffrages complets et indépendants (nom, marge, durée, hypothèses, lignes) ;
+  - toutes les routes prennent `?scenario=1|2|3` (1 par défaut) ; un chiffrage d'avant le lot 129 est recopié dans les 3 ;
+  - le DG règle aussi le nombre de CLIENTS ; une ligne peut être comptée « par client » (base `client`).
+
 Pour un développeur WinDev : un seul enregistrement dans la collection `configurateur_couts` (comme un fichier de
 paramètres à une ligne) ; les montants ne sont JAMAIS stockés, ils sont recalculés à chaque lecture.
 """
@@ -58,8 +64,9 @@ AGENTS_MAX, PIECES_MAX = 1000, 10_000_000              # bornes des hypothèses 
 
 # ───────────────────────── Chiffrage de départ ─────────────────────────
 
-BASES = ("fixe", "agent", "pieces")                    # lot 128 : comment la quantité d'une ligne est comptée
-LIBELLES_BASE = {"fixe": "", "agent": "par agent", "pieces": "pour 1 000 pièces par mois"}
+BASES = ("fixe", "agent", "client", "pieces")                    # lot 128 : comment la quantité d'une ligne est comptée
+LIBELLES_BASE = {"fixe": "", "agent": "par agent", "client": "par client", "pieces": "pour 1 000 pièces par mois"}
+SCENARIOS_MAX = 3                                      # lot 129 : trois scénarios, chacun avec son chiffrage
 AGENTS_DEPART, CLIENTS_DEPART, PIECES_DEPART = 3, 60, 3000
 
 
@@ -169,7 +176,8 @@ def calculer(config: Dict[str, Any]) -> Dict[str, Any]:
     # Lot 128 : facteur de chaque base — 1, nombre d'agents, ou pièces par mois / 1 000
     agents = _nombre(config.get("agents") if config.get("agents") is not None else AGENTS_DEPART)
     pieces = _nombre(config.get("pieces") if config.get("pieces") is not None else PIECES_DEPART)
-    facteurs = {"fixe": Decimal(1), "agent": agents, "pieces": pieces / Decimal(1000)}
+    clients = _nombre(config.get("clients") if config.get("clients") is not None else CLIENTS_DEPART)
+    facteurs = {"fixe": Decimal(1), "agent": agents, "client": clients, "pieces": pieces / Decimal(1000)}
     sections = []
     for periodicite in PERIODICITES:
         lignes = []
@@ -187,7 +195,7 @@ def calculer(config: Dict[str, Any]) -> Dict[str, Any]:
                          "total": sum(x["total"] for x in lignes), "total_revient": sum(x["total_revient"] for x in lignes)})
     initial, mensuel = sections[0], sections[1]
     return {
-        "marge": marge, "mois": mois, "agents": float(agents), "pieces": float(pieces), "sections": sections,
+        "marge": marge, "mois": mois, "agents": float(agents), "clients": float(clients), "pieces": float(pieces), "sections": sections,
         "global": {
             "initial": initial["total"], "mensuel": mensuel["total"], "recurrent": mensuel["total"] * mois,
             "total": initial["total"] + mensuel["total"] * mois,
@@ -254,7 +262,8 @@ def page_html(config: Dict[str, Any], version: str = "interne", maintenant: Opti
   @media print {{ button {{ display: none; }} body {{ margin: 0; }} tr {{ page-break-inside: avoid; }} }}
 </style></head><body>
 <h1>{e(str(config.get('titre') or 'Configurateur de coûts'))}</h1>
-<p class="note">Hypothèses : {e(texte_hypotheses(r['agents'], config.get('clients') or 0, r['pieces']))} · durée : {r['mois']} mois · montants en FCFA · édité le {quand} (UTC)</p>
+{f"<p><b>{e(str(config['nom']))}</b></p>" if config.get('nom') else ""}
+<p class="note">Hypothèses : {e(texte_hypotheses(r['agents'], r['clients'], r['pieces']))} · durée : {r['mois']} mois · montants en FCFA · édité le {quand} (UTC)</p>
 {marge}
 <button onclick="window.print()">Imprimer</button>
 {''.join(blocs)}
@@ -286,24 +295,50 @@ async def require_lecture(user: dict = Depends(get_current_user)) -> dict:
     return user
 
 
-async def lire() -> Dict[str, Any]:
-    """Configuration enregistrée ; à la toute première lecture, le chiffrage de départ est enregistré."""
-    config = await db.configurateur_couts.find_one({"id": IDENTIFIANT}, {"_id": 0})
-    if not config:
-        config = configuration_par_defaut()
-        await db.configurateur_couts.insert_one(dict(config))
-        config.pop("_id", None)
-    elif mettre_a_niveau(config):
-        # Chiffrage d'avant le lot 128 : complété une seule fois, puis enregistré
-        await db.configurateur_couts.replace_one({"id": IDENTIFIANT}, dict(config), upsert=True)
-        config.pop("_id", None)
-    return config
+def _scenario(config: Dict[str, Any], numero: int) -> Dict[str, Any]:
+    """Copie indépendante d'un chiffrage pour le scénario `numero` (ses lignes ne sont partagées avec aucun autre)."""
+    copie = {k: v for k, v in config.items() if k not in ("_id", "id", "scenarios")}
+    copie["lignes"] = [dict(x) for x in config.get("lignes") or []]
+    copie.setdefault("nom", f"Scénario {numero}")
+    return copie
 
 
-def simuler(config: Dict[str, Any], agents: Optional[int], pieces: Optional[int], mois: Optional[int]) -> Dict[str, Any]:
-    """Copie du chiffrage avec les hypothèses essayées à l'écran (lot 128). Rien n'est enregistré."""
+async def lire_tout() -> List[Dict[str, Any]]:
+    """Les 3 scénarios enregistrés. Première lecture : 3 fois le chiffrage de départ. Chiffrage d'avant le lot 129
+    (un seul) : mis à niveau (lot 128) puis recopié dans les 3 scénarios — « au départ tous les mêmes »."""
+    doc = await db.configurateur_couts.find_one({"id": IDENTIFIANT}, {"_id": 0})
+    if doc and isinstance(doc.get("scenarios"), list) and len(doc["scenarios"]) == SCENARIOS_MAX:
+        return doc["scenarios"]
+    base = doc or configuration_par_defaut()
+    mettre_a_niveau(base)
+    scenarios = [_scenario(base, n) for n in range(1, SCENARIOS_MAX + 1)]
+    await db.configurateur_couts.replace_one({"id": IDENTIFIANT}, {"id": IDENTIFIANT, "scenarios": scenarios}, upsert=True)
+    return scenarios
+
+
+async def lire(scenario: int = 1) -> Dict[str, Any]:
+    """Chiffrage du scénario demandé (1 à 3)."""
+    return (await lire_tout())[scenario - 1]
+
+
+async def ecrire(scenario: int, config: Dict[str, Any]) -> List[Dict[str, Any]]:
+    """Remplace UN scénario, sans toucher aux deux autres. Renvoie les 3 scénarios."""
+    scenarios = await lire_tout()
+    scenarios[scenario - 1] = config
+    await db.configurateur_couts.update_one({"id": IDENTIFIANT}, {"$set": {f"scenarios.{scenario - 1}": config}})
+    return scenarios
+
+
+def _onglets(scenarios: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+    """Onglets de la page : numéro et nom de chaque scénario."""
+    return [{"numero": n, "nom": x.get("nom") or f"Scénario {n}"} for n, x in enumerate(scenarios, start=1)]
+
+
+def simuler(config: Dict[str, Any], agents: Optional[int], pieces: Optional[int], mois: Optional[int],
+            clients: Optional[int] = None) -> Dict[str, Any]:
+    """Copie du chiffrage avec les hypothèses essayées à l'écran (lots 128 et 129). Rien n'est enregistré."""
     essai = dict(config)
-    for cle, valeur in (("agents", agents), ("pieces", pieces), ("mois", mois)):
+    for cle, valeur in (("agents", agents), ("pieces", pieces), ("mois", mois), ("clients", clients)):
         if valeur is not None:
             essai[cle] = valeur
     return essai
@@ -327,7 +362,8 @@ def _vue_consultation(config: Dict[str, Any]) -> Dict[str, Any]:
     cumul = {k: calcul["global"][k] for k in ("initial", "mensuel", "recurrent", "total")}
     return {"acces": "consultation",
             # Lot 128 : durée, agents et pièces — les trois réglages que le DG peut essayer
-            "configuration": {"titre": config.get("titre"), "mois": calcul["mois"], "agents": int(calcul["agents"]), "pieces": int(calcul["pieces"])},
+            "configuration": {"titre": config.get("titre"), "nom": config.get("nom") or "", "mois": calcul["mois"], "agents": int(calcul["agents"]),
+                              "clients": int(calcul["clients"]), "pieces": int(calcul["pieces"])},
             "calcul": {"mois": calcul["mois"], "sections": sections, "global": cumul}, "categories": []}
 
 
@@ -345,6 +381,7 @@ class LigneCorps(BaseModel):
 
 class ConfigurationCorps(BaseModel):
     titre: str = Field(min_length=1, max_length=200)
+    nom: str = Field(default="", max_length=40)          # nom du scénario (onglet)
     agents: int = Field(default=AGENTS_DEPART, ge=1, le=AGENTS_MAX)
     clients: int = Field(default=CLIENTS_DEPART, ge=0, le=1_000_000)
     pieces: int = Field(default=PIECES_DEPART, ge=0, le=PIECES_MAX)
@@ -353,45 +390,54 @@ class ConfigurationCorps(BaseModel):
     lignes: List[LigneCorps] = Field(max_length=LIGNES_MAX)
 
 
+NumeroScenario = Query(default=1, ge=1, le=SCENARIOS_MAX)
+
+
 @router.get("")
-async def obtenir(vue: str = "", agents: Optional[int] = Query(default=None, ge=1, le=AGENTS_MAX),
+async def obtenir(vue: str = "", scenario: int = NumeroScenario,
+                  agents: Optional[int] = Query(default=None, ge=1, le=AGENTS_MAX),
+                  clients: Optional[int] = Query(default=None, ge=0, le=1_000_000),
                   pieces: Optional[int] = Query(default=None, ge=0, le=PIECES_MAX),
                   mois: Optional[int] = Query(default=None, ge=1, le=120), user: dict = Depends(require_lecture)):
-    """`?vue=consultation` (lot 127) : le super admin reçoit la même vue que le DG (écran du portail).
-    `?agents=&pieces=&mois=` (lot 128) : simulation de la consultation, recalculée ici et jamais enregistrée."""
-    config = await lire()
+    """`?scenario=` (lot 129) : l'un des 3 scénarios. `?vue=consultation` (lot 127) : le super admin reçoit la même vue
+    que le DG. `?agents=&clients=&pieces=&mois=` (lots 128 et 129) : simulation de la consultation, jamais enregistrée."""
+    scenarios = await lire_tout()
+    config = scenarios[scenario - 1]
     complet = niveau_acces(user) == "complet" and vue != "consultation"
-    return _vue(config) if complet else _vue_consultation(simuler(config, agents, pieces, mois))
+    reponse = _vue(config) if complet else _vue_consultation(simuler(config, agents, pieces, mois, clients))
+    return {**reponse, "scenario": scenario, "scenarios": _onglets(scenarios)}
 
 
 @router.put("")
-async def enregistrer(payload: ConfigurationCorps, user: dict = Depends(require_admin_portail)):
+async def enregistrer(payload: ConfigurationCorps, scenario: int = NumeroScenario, user: dict = Depends(require_admin_portail)):
     lignes = []
     for ligne in payload.lignes:
         if ligne.periodicite not in PERIODICITES:
             raise HTTPException(status_code=422, detail="Périodicité attendue : unique ou mensuel")
         if ligne.base not in BASES:
-            raise HTTPException(status_code=422, detail="Quantité comptée : fixe, agent ou pieces")
+            raise HTTPException(status_code=422, detail="Quantité comptée : fixe, agent, client ou pieces")
         lignes.append({"id": ligne.id or uuid.uuid4().hex[:12], "categorie": ligne.categorie.strip(), "intitule": ligne.intitule.strip(),
                        "quantite": ligne.quantite, "prix_revient": ligne.prix_revient, "periodicite": ligne.periodicite, "base": ligne.base})
-    config = {"id": IDENTIFIANT, "titre": payload.titre.strip(), "agents": payload.agents, "clients": payload.clients, "pieces": payload.pieces,
+    config = {"titre": payload.titre.strip(), "nom": payload.nom.strip() or f"Scénario {scenario}", "agents": payload.agents, "clients": payload.clients, "pieces": payload.pieces,
               "hypotheses": texte_hypotheses(payload.agents, payload.clients, payload.pieces), "marge": payload.marge,
               "mois": payload.mois, "lignes": lignes, "modifie_le": datetime.now(timezone.utc).isoformat(),
               "modifie_par": user.get("email") or user.get("id")}
-    await db.configurateur_couts.replace_one({"id": IDENTIFIANT}, dict(config), upsert=True)
-    return _vue(config)
+    scenarios = await ecrire(scenario, config)             # ce scénario seulement
+    return {**_vue(config), "scenario": scenario, "scenarios": _onglets(scenarios)}
 
 
 @router.post("/reinitialiser")
-async def reinitialiser(user: dict = Depends(require_admin_portail)):
-    """Revient au chiffrage de départ (les lignes et la marge saisies sont remplacées)."""
-    config = configuration_par_defaut()
-    await db.configurateur_couts.replace_one({"id": IDENTIFIANT}, dict(config), upsert=True)
-    return _vue(config)
+async def reinitialiser(scenario: int = NumeroScenario, user: dict = Depends(require_admin_portail)):
+    """Remet CE scénario au chiffrage de départ (ses lignes et sa marge sont remplacées ; les deux autres ne bougent pas)."""
+    config = _scenario(configuration_par_defaut(), scenario)
+    scenarios = await ecrire(scenario, config)
+    return {**_vue(config), "scenario": scenario, "scenarios": _onglets(scenarios)}
 
 
 @router.get("/page")
-async def page(version: str = "interne", agents: Optional[int] = Query(default=None, ge=1, le=AGENTS_MAX),
+async def page(version: str = "interne", scenario: int = NumeroScenario,
+               agents: Optional[int] = Query(default=None, ge=1, le=AGENTS_MAX),
+               clients: Optional[int] = Query(default=None, ge=0, le=1_000_000),
                pieces: Optional[int] = Query(default=None, ge=0, le=PIECES_MAX),
                mois: Optional[int] = Query(default=None, ge=1, le=120), user: dict = Depends(require_lecture)):
     """Page HTML à imprimer : jamais gardée en cache, type non deviné, isolée (bac à sable) ; « allow-modals » permet le bouton Imprimer."""
@@ -402,10 +448,10 @@ async def page(version: str = "interne", agents: Optional[int] = Query(default=N
         raise HTTPException(status_code=403, detail="Version interne réservée à l'administrateur du portail")
     # Lot 126 : la page du DG ne porte que le prix total de chaque ligne (pas de coût unitaire)
     rendu = version if niveau_acces(user) == "complet" else "total"
-    config = await lire()
+    config = await lire(scenario)
     # Lot 128 : la page de consultation imprime les hypothèses essayées à l'écran (simulation, rien n'est enregistré)
     if rendu == "total":
-        config = simuler(config, agents, pieces, mois)
+        config = simuler(config, agents, pieces, mois, clients)
     return Response(content=page_html(config, rendu), media_type="text/html; charset=utf-8", headers={
         "Content-Disposition": f'inline; filename="albarka-configurateur-couts-{version}.html"',
         "X-Content-Type-Options": "nosniff", "Cache-Control": "private, no-store",

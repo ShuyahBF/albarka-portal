@@ -169,7 +169,7 @@ def test_le_dg_consulte_sans_prix_de_revient_ni_marge(env):
     essai = env.get(f"{BASE}?agents=5&pieces=6000&mois=24", headers=DG)
     assert essai.status_code == 200 and "prix_revient" not in essai.text and "marge" not in essai.text and '"cout"' not in essai.text
     e = essai.json()
-    assert e["configuration"] == {"titre": vue["configuration"]["titre"], "mois": 24, "agents": 5, "pieces": 6000}
+    assert e["configuration"] == {"titre": vue["configuration"]["titre"], "nom": "Scénario 1", "mois": 24, "agents": 5, "clients": 60, "pieces": 6000}
     mensuel = round((45_000 + 2 * 15_000 + 35_000 + 18_000 + 2 * (1_200 + 40_500) + 5_000) * 1.25)
     assert e["calcul"]["global"]["mensuel"] == mensuel and e["calcul"]["global"]["total"] == round((5 * 875_000 + 275_000) * 1.25) + 24 * mensuel
     assert env.get(BASE, headers=DG).json() == vue                                    # l'essai n'a rien enregistré
@@ -213,3 +213,47 @@ def test_saisies_invalides_refusees(env, modif):
     corps = {"titre": "T", "hypotheses": "", "marge": 10, "mois": 12, "lignes": [], **modif}
     assert env.put(BASE, headers=ADMIN, json=corps).status_code == 422
     assert env.get(f"{BASE}/page?version=autre", headers=ADMIN).status_code == 422
+
+
+# ───────────────────────── Lot 129 : trois scénarios ─────────────────────────
+
+def _corps(config, **changements):
+    return {**{k: config[k] for k in ("titre", "nom", "agents", "clients", "pieces", "marge", "mois", "lignes")}, **changements}
+
+
+def test_lot129_trois_scenarios_identiques_au_depart_puis_independants(env):
+    DG = {"X-User": "dg"}
+    un, deux, trois = (env.get(f"{BASE}?scenario={n}", headers=ADMIN).json() for n in (1, 2, 3))
+    assert [x["nom"] for x in un["scenarios"]] == ["Scénario 1", "Scénario 2", "Scénario 3"] and deux["scenario"] == 2
+    assert un["calcul"]["global"] == deux["calcul"]["global"] == trois["calcul"]["global"]            # au départ tous les mêmes
+    # Le super admin règle le scénario 2 seulement : 6 agents, marge 10 %, nouveau nom, une ligne comptée par client
+    lignes = deux["configuration"]["lignes"] + [{"categorie": "Suivi", "intitule": "Dossier client", "quantite": 1, "prix_revient": 1000,
+                                                 "periodicite": "mensuel", "base": "client"}]
+    r = env.put(f"{BASE}?scenario=2", headers=ADMIN, json=_corps(deux["configuration"], agents=6, marge=10, nom="Montée en charge", lignes=lignes))
+    assert r.status_code == 200 and r.json()["scenarios"][1]["nom"] == "Montée en charge"
+    assert env.get(f"{BASE}?scenario=1", headers=ADMIN).json()["calcul"] == un["calcul"]             # les autres ne bougent pas
+    assert env.get(f"{BASE}?scenario=3", headers=ADMIN).json()["calcul"] == trois["calcul"]
+    relu = env.get(f"{BASE}?scenario=2", headers=ADMIN).json()
+    assert relu["configuration"]["agents"] == 6 and relu["calcul"]["global"]["initial"] == round((6 * 875_000 + 275_000) * 1.1)
+    # Le DG voit les 3 onglets et règle le nombre de CLIENTS : la ligne « par client » suit (1 000 × 1,1 par client)
+    dg = env.get(f"{BASE}?scenario=2", headers=DG).json()
+    assert [x["nom"] for x in dg["scenarios"]] == ["Scénario 1", "Montée en charge", "Scénario 3"] and dg["configuration"]["clients"] == 60
+    plus = env.get(f"{BASE}?scenario=2&clients=100", headers=DG).json()
+    assert plus["calcul"]["global"]["mensuel"] - dg["calcul"]["global"]["mensuel"] == 40 * 1100
+    assert "Montée en charge" in env.get(f"{BASE}/page?version=client&scenario=2&clients=100", headers=DG).text
+    # Retour au départ du scénario 2 seulement ; numéro de scénario hors bornes refusé ; écriture toujours interdite au DG
+    assert env.post(f"{BASE}/reinitialiser?scenario=2", headers=ADMIN).json()["calcul"]["global"] == un["calcul"]["global"]
+    assert env.get(f"{BASE}?scenario=4", headers=ADMIN).status_code == 422 and env.get(f"{BASE}?scenario=0", headers=DG).status_code == 422
+    assert env.put(f"{BASE}?scenario=3", headers=DG, json=_corps(trois["configuration"])).status_code == 403
+
+
+def test_lot129_un_chiffrage_d_avant_est_recopie_dans_les_trois_scenarios(env):
+    """Chiffrage unique enregistré avant le lot 129 (marge 20 %, une ligne à lui) : les 3 scénarios en partent."""
+    import asyncio
+    ancien = {"id": "missions_terrain", "titre": "Mon devis", "agents": 4, "clients": 10, "pieces": 2000, "marge": 20, "mois": 6,
+              "lignes": [{"id": "x", "categorie": "A", "intitule": "Ma ligne", "quantite": 2, "prix_revient": 500, "periodicite": "unique", "base": "agent"}]}
+    asyncio.get_event_loop().run_until_complete(cc.db.configurateur_couts.insert_one(dict(ancien)))
+    for n in (1, 2, 3):
+        vue = env.get(f"{BASE}?scenario={n}", headers=ADMIN).json()
+        assert vue["configuration"]["marge"] == 20 and vue["configuration"]["nom"] == f"Scénario {n}"
+        assert vue["calcul"]["global"]["total"] == 4 * 2 * 600

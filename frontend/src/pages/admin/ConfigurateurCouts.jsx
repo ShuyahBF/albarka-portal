@@ -43,10 +43,21 @@ export default function ConfigurateurCouts({ parametrage = false }) {
   const [acces, setAcces] = useState("complet");       // lot 125 : « complet » (super admin) ou « consultation » (DG)
   const [calculServeur, setCalculServeur] = useState(null);   // montants déjà calculés par le serveur (consultation)
 
-  // Lecture du chiffrage enregistré (le serveur crée le chiffrage de départ à la première ouverture)
+  // Lot 129 — trois scénarios en onglets, chacun avec son chiffrage et ses coûts
+  const [scenario, setScenario] = useState(1);         // onglet ouvert (1 à 3)
+  const [onglets, setOnglets] = useState([]);          // [{ numero, nom }] donnés par le serveur
+
+  // Lecture du chiffrage enregistré du scénario ouvert (le serveur crée les chiffrages de départ à la première ouverture)
   useEffect(() => {
-    apiClient.get("/admin/configurateur-couts", { params: parametrage ? {} : { vue: "consultation" } }).then(({ data }) => { setAcces(data.acces || "complet"); setCalculServeur(data.calcul); setConfig(data.configuration); depart.current = { mois: data.configuration.mois, agents: data.configuration.agents, pieces: data.configuration.pieces }; }).catch((e) => setErreur(extractError(e, "Accès refusé")));
-  }, [parametrage]);
+    apiClient.get("/admin/configurateur-couts", { params: parametrage ? { scenario } : { vue: "consultation", scenario } }).then(({ data }) => { setAcces(data.acces || "complet"); setCalculServeur(data.calcul); setConfig(data.configuration); setOnglets(data.scenarios || []); setModifie(false); depart.current = { mois: data.configuration.mois, agents: data.configuration.agents, clients: data.configuration.clients, pieces: data.configuration.pieces }; }).catch((e) => setErreur(extractError(e, "Accès refusé")));
+  }, [parametrage, scenario]);
+
+  // Changer d'onglet : en saisie, on prévient si des changements ne sont pas enregistrés (ils seraient perdus)
+  const ouvrirScenario = (numero) => {
+    if (numero === scenario) return;
+    if (modifie && !window.confirm("Des changements ne sont pas enregistrés. Changer de scénario sans les enregistrer ?")) return;
+    setScenario(numero);
+  };
 
   // Tout est recalculé à l'écran à chaque changement (marge, mois, lignes)
   // En consultation (DG), la page n'a pas le prix de revient : elle affiche les montants calculés par le serveur
@@ -58,10 +69,13 @@ export default function ConfigurateurCouts({ parametrage = false }) {
 
   // Lot 128 — CONSULTATION (DG, ou super admin depuis le portail) : durée, agents et pièces se règlent pour voir l'impact
   // sur les coûts. C'est une simulation : le serveur recalcule (il est seul à connaître les prix), rien n'est enregistré.
-  const [essai, setEssai] = useState(null);            // valeurs essayées à l'écran ; null = valeurs enregistrées
+  // Lot 129 : chaque scénario garde ses valeurs essayées tant que la page reste ouverte.
+  const [essais, setEssais] = useState({});            // { numéro de scénario: valeurs essayées } ; absent = valeurs enregistrées
+  const essai = essais[scenario] || null;
+  const setEssai = (valeur) => setEssais((tous) => ({ ...tous, [scenario]: typeof valeur === "function" ? valeur(tous[scenario] || null) : valeur }));
   const depart = useRef(null);                         // valeurs enregistrées, pour « Valeurs de départ »
-  const parametresEssai = (v) => ({ vue: "consultation", agents: Math.round(nombre(v.agents)), pieces: Math.round(nombre(v.pieces)), mois: Math.round(nombre(v.mois)) });
-  const essaiValide = (v) => nombre(v.agents) >= 1 && nombre(v.agents) <= 1000 && nombre(v.pieces) >= 0 && nombre(v.pieces) <= 10000000 && nombre(v.mois) >= 1 && nombre(v.mois) <= 120;
+  const parametresEssai = (v) => ({ vue: "consultation", scenario, agents: Math.round(nombre(v.agents)), clients: Math.round(nombre(v.clients)), pieces: Math.round(nombre(v.pieces)), mois: Math.round(nombre(v.mois)) });
+  const essaiValide = (v) => nombre(v.agents) >= 1 && nombre(v.agents) <= 1000 && nombre(v.clients) >= 0 && nombre(v.clients) <= 1000000 && nombre(v.pieces) >= 0 && nombre(v.pieces) <= 10000000 && nombre(v.mois) >= 1 && nombre(v.mois) <= 120;
   useEffect(() => {
     if (!essai || !essaiValide(essai)) return undefined;
     // Attente courte : un seul appel quand la saisie s'arrête, pas un par touche
@@ -70,7 +84,8 @@ export default function ConfigurateurCouts({ parametrage = false }) {
         .then(({ data }) => setCalculServeur(data.calcul)).catch((e) => toast.error(extractError(e, "Calcul impossible")));
     }, 350);
     return () => clearTimeout(minuteur);
-  }, [essai]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [essai, scenario]);
   const essayer = (cle, valeur) => setEssai((v) => ({ ...(v || depart.current), [cle]: valeur }));
 
   // Enregistrement : les nombres saisis en texte sont convertis, puis le serveur renvoie le chiffrage tel qu'il l'a gardé
@@ -79,21 +94,21 @@ export default function ConfigurateurCouts({ parametrage = false }) {
     const attente = toast.loading("Enregistrement du chiffrage en cours…");
     try {
       const { data } = await apiClient.put("/admin/configurateur-couts", {
-        titre: config.titre, agents: Math.max(1, Math.round(nombre(config.agents))), clients: Math.max(0, Math.round(nombre(config.clients))), pieces: Math.max(0, Math.round(nombre(config.pieces))), marge: nombre(config.marge), mois: Math.max(1, Math.round(nombre(config.mois))),
+        titre: config.titre, nom: (config.nom || "").trim(), agents: Math.max(1, Math.round(nombre(config.agents))), clients: Math.max(0, Math.round(nombre(config.clients))), pieces: Math.max(0, Math.round(nombre(config.pieces))), marge: nombre(config.marge), mois: Math.max(1, Math.round(nombre(config.mois))),
         lignes: config.lignes.map((l) => ({ ...l, quantite: nombre(l.quantite), prix_revient: nombre(l.prix_revient) })),
-      });
-      setConfig(data.configuration); setModifie(false);
+      }, { params: { scenario } });
+      setConfig(data.configuration); setOnglets(data.scenarios || []); setModifie(false);
       toast.success("Chiffrage enregistré", { id: attente });
     } catch (e) { toast.error(extractError(e, "Enregistrement impossible"), { id: attente }); } finally { setOccupe(false); }
   };
 
   const reinitialiser = async () => {
-    if (!window.confirm("Revenir au chiffrage de départ ? Les lignes et la marge saisies seront remplacées.")) return;
+    if (!window.confirm("Remettre ce scénario au chiffrage de départ ? Ses lignes et sa marge seront remplacées ; les autres scénarios ne changent pas.")) return;
     setOccupe(true);
     const attente = toast.loading("Retour au chiffrage de départ en cours…");
     try {
-      const { data } = await apiClient.post("/admin/configurateur-couts/reinitialiser");
-      setConfig(data.configuration); setModifie(false);
+      const { data } = await apiClient.post("/admin/configurateur-couts/reinitialiser", null, { params: { scenario } });
+      setConfig(data.configuration); setOnglets(data.scenarios || []); setModifie(false);
       toast.success("Chiffrage de départ rétabli", { id: attente });
     } catch (e) { toast.error(extractError(e, "Opération impossible"), { id: attente }); } finally { setOccupe(false); }
   };
@@ -102,7 +117,7 @@ export default function ConfigurateurCouts({ parametrage = false }) {
   const imprimer = async (version) => {
     const attente = toast.loading("Préparation de la page à imprimer en cours…");
     try {
-      const { data } = await apiClient.get("/admin/configurateur-couts/page", { params: version === "total" && essai && essaiValide(essai) ? { ...parametresEssai(essai), version, vue: undefined } : { version }, responseType: "blob" });
+      const { data } = await apiClient.get("/admin/configurateur-couts/page", { params: version === "total" && essai && essaiValide(essai) ? { ...parametresEssai(essai), version, vue: undefined } : { version, scenario }, responseType: "blob" });
       window.open(URL.createObjectURL(new Blob([data], { type: "text/html" })), "_blank");
       toast.success("Page ouverte : bouton « Imprimer » en haut de la page", { id: attente });
     } catch (e) { toast.error(extractError(e, "Page indisponible"), { id: attente }); }
@@ -148,10 +163,25 @@ export default function ConfigurateurCouts({ parametrage = false }) {
         </div>
       </div>
 
+      {/* Lot 129 — onglets des scénarios (3 au plus) : chacun a sa configuration et ses coûts */}
+      {onglets.length > 1 && (
+        <div className="flex flex-wrap gap-1 border-b border-slate-200" role="tablist" aria-label="Scénarios" data-testid="configurateur-scenarios">
+          {onglets.map((o) => (
+            <button key={o.numero} type="button" role="tab" aria-selected={o.numero === scenario} onClick={() => ouvrirScenario(o.numero)} data-testid={`scenario-${o.numero}`}
+              className={`-mb-px rounded-t-md border px-4 py-2 text-sm font-semibold ${o.numero === scenario ? "border-slate-200 border-b-white bg-white text-[#0F6B4A]" : "border-transparent text-slate-600 hover:bg-slate-50 hover:text-slate-900"}`}>
+              {o.nom}{o.numero !== scenario && essais[o.numero] ? " •" : ""}
+            </button>
+          ))}
+        </div>
+      )}
+
       {/* Paramètres du chiffrage (lot 128) — super admin dans Paramètres : tout le bloc, enregistré.
           Consultation (DG, ou super admin depuis le portail) : durée, agents et pièces seulement, en simulation. */}
       {complet ? (
-      <div className="albarka-card p-4 grid gap-4 md:grid-cols-5 border-l-4 border-l-emerald-600">
+      <div className="albarka-card p-4 grid gap-4 md:grid-cols-3 lg:grid-cols-6 border-l-4 border-l-emerald-600">
+        <Champ libelle="Nom du scénario" icone={Tag} aide="Affiché sur l'onglet">
+          <input className={champ} value={config.nom ?? ""} maxLength={40} placeholder={`Scénario ${scenario}`} onChange={(e) => changer("nom", e.target.value)} data-testid="configurateur-nom" />
+        </Champ>
         <Champ libelle="Marge (%)" icone={Percent} obligatoire aide="Appliquée à toutes les lignes">
           <input className={`${champ} text-right tabular-nums`} inputMode="decimal" value={config.marge} onChange={(e) => changer("marge", e.target.value)} data-testid="configurateur-marge" />
         </Champ>
@@ -161,7 +191,7 @@ export default function ConfigurateurCouts({ parametrage = false }) {
         <Champ libelle="Agents" icone={Users} obligatoire aide="Hypothèse : lignes « par agent »">
           <input className={`${champ} text-right tabular-nums`} inputMode="numeric" value={config.agents ?? ""} onChange={(e) => changer("agents", e.target.value)} data-testid="configurateur-agents" />
         </Champ>
-        <Champ libelle="Clients" icone={Building2} aide="Hypothèse rappelée à l'impression">
+        <Champ libelle="Clients" icone={Building2} aide="Hypothèse : lignes « par client »">
           <input className={`${champ} text-right tabular-nums`} inputMode="numeric" value={config.clients ?? ""} onChange={(e) => changer("clients", e.target.value)} />
         </Champ>
         <Champ libelle="Pièces par mois" icone={Files} obligatoire aide="Hypothèse : lignes « pour 1 000 pièces »">
@@ -170,23 +200,26 @@ export default function ConfigurateurCouts({ parametrage = false }) {
       </div>
       ) : (
       <div className="albarka-card p-4 border-l-4 border-l-emerald-600" data-testid="configurateur-hypotheses">
-        <div className="grid gap-4 md:grid-cols-3">
+        <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
           <Champ libelle="Durée (mois)" icone={CalendarClock} obligatoire aide="Pour le coût global">
             <input className={`${champ} text-right tabular-nums`} inputMode="numeric" value={(essai || config).mois ?? ""} onChange={(e) => essayer("mois", e.target.value)} data-testid="essai-mois" />
           </Champ>
-          <Champ libelle="Hypothèse : agents" icone={Users} obligatoire aide="Nombre d'agents en mission">
+          <Champ libelle="Agents de terrain" icone={Users} obligatoire aide="Nombre d'agents en mission">
             <input className={`${champ} text-right tabular-nums`} inputMode="numeric" value={(essai || config).agents ?? ""} onChange={(e) => essayer("agents", e.target.value)} data-testid="essai-agents" />
           </Champ>
-          <Champ libelle="Hypothèse : pièces par mois" icone={Files} obligatoire aide="Pièces comptables scannées chaque mois">
+          <Champ libelle="Clients" icone={Building2} obligatoire aide="Nombre de clients suivis">
+            <input className={`${champ} text-right tabular-nums`} inputMode="numeric" value={(essai || config).clients ?? ""} onChange={(e) => essayer("clients", e.target.value)} data-testid="essai-clients" />
+          </Champ>
+          <Champ libelle="Pièces par mois" icone={Files} obligatoire aide="Pièces comptables scannées chaque mois">
             <input className={`${champ} text-right tabular-nums`} inputMode="numeric" value={(essai || config).pieces ?? ""} onChange={(e) => essayer("pieces", e.target.value)} data-testid="essai-pieces" />
           </Champ>
         </div>
         <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
           <span>{essai && !essaiValide(essai)
-            ? <span className="font-semibold text-red-700">Valeurs attendues : 1 à 1 000 agents, 0 à 10 000 000 pièces, 1 à 120 mois.</span>
-            : "Simulation : changez une valeur pour voir l'impact sur les coûts. Rien n'est enregistré."}</span>
+            ? <span className="font-semibold text-red-700">Valeurs attendues : 1 à 1 000 agents, 0 à 1 000 000 clients, 0 à 10 000 000 pièces, 1 à 120 mois.</span>
+            : "Simulation propre à ce scénario : changez une valeur pour voir l'impact sur les coûts. Rien n'est enregistré."}</span>
           {essai && (
-            <button type="button" className="inline-flex items-center gap-1 font-semibold text-emerald-800 hover:underline" onClick={() => { setEssai(null); apiClient.get("/admin/configurateur-couts", { params: { vue: "consultation" } }).then(({ data }) => setCalculServeur(data.calcul)).catch(() => {}); }} data-testid="essai-depart">
+            <button type="button" className="inline-flex items-center gap-1 font-semibold text-emerald-800 hover:underline" onClick={() => { setEssai(null); apiClient.get("/admin/configurateur-couts", { params: { vue: "consultation", scenario } }).then(({ data }) => setCalculServeur(data.calcul)).catch(() => {}); }} data-testid="essai-depart">
               <RotateCcw className="h-3.5 w-3.5" /> Valeurs de départ
             </button>
           )}
@@ -290,7 +323,7 @@ export default function ConfigurateurCouts({ parametrage = false }) {
                 </div>
                 <div className="grid gap-4 md:grid-cols-3 border-l-4 border-l-sky-600 pl-3">
                   <div className="md:col-span-3">
-                    <Champ libelle="Quantité comptée" icone={Users} obligatoire aide="Par agent ou pour 1 000 pièces : la ligne suit le nombre d'agents ou de pièces">
+                    <Champ libelle="Quantité comptée" icone={Users} obligatoire aide="Par agent, par client ou pour 1 000 pièces : la ligne suit l'hypothèse correspondante">
                       <select className={champ} value={saisie.base || "fixe"} onChange={(e) => setSaisie({ ...saisie, base: e.target.value })} data-testid="ligne-base">
                         {BASES.map((b) => <option key={b.code} value={b.code}>{b.libelle}</option>)}
                       </select>
@@ -305,7 +338,7 @@ export default function ConfigurateurCouts({ parametrage = false }) {
                   <div>
                     <span className="text-xs font-semibold text-slate-700">Coût (marge {fr(config.marge)} %)</span>
                     <p className="mt-1 rounded-md bg-emerald-50 px-3 py-2 text-right text-sm font-semibold tabular-nums text-emerald-900" data-testid="ligne-cout">{fr(cout(saisie.prix_revient, config.marge))}</p>
-                    <span className="mt-1 block text-xs text-muted-foreground">Total : {fr(Math.round(nombre(saisie.quantite) * facteur(saisie.base, config.agents, config.pieces) * cout(saisie.prix_revient, config.marge)))}</span>
+                    <span className="mt-1 block text-xs text-muted-foreground">Total : {fr(Math.round(nombre(saisie.quantite) * facteur(saisie.base, config.agents, config.pieces, config.clients) * cout(saisie.prix_revient, config.marge)))}</span>
                   </div>
                 </div>
               </div>

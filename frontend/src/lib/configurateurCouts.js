@@ -15,11 +15,12 @@ export const PERIODICITES = [
 export const BASES = [
   { code: "fixe", libelle: "Fixe (quantité telle quelle)", court: "" },
   { code: "agent", libelle: "Par agent", court: "par agent" },
+  { code: "client", libelle: "Par client", court: "par client" },
   { code: "pieces", libelle: "Pour 1 000 pièces par mois", court: "pour 1 000 pièces" },
 ];
 
-/** Facteur d'une base : 1, nombre d'agents, ou pièces par mois / 1 000 (base inconnue = fixe). */
-export const facteur = (base, agents, pieces) => (base === "agent" ? nombre(agents) : base === "pieces" ? nombre(pieces) / 1000 : 1);
+/** Facteur d'une base : 1, nombre d'agents, nombre de clients (lot 129), ou pièces par mois / 1 000 (base inconnue = fixe). */
+export const facteur = (base, agents, pieces, clients) => (base === "agent" ? nombre(agents) : base === "client" ? nombre(clients) : base === "pieces" ? nombre(pieces) / 1000 : 1);
 
 /** Nombre saisi (« 12 500 », « 12,5 ») → nombre ; vide ou illisible → 0. */
 export const nombre = (v) => {
@@ -36,12 +37,13 @@ export function calculer(config) {
   const mois = Math.max(1, Math.round(nombre(config?.mois) || 12));
   const agents = config?.agents ?? 3;
   const pieces = config?.pieces ?? 3000;
+  const clients = config?.clients ?? 60;
   const sections = PERIODICITES.map((p) => {
     const lignes = (config?.lignes || [])
       .filter((l) => (l.periodicite || "unique") === p.code)
       .map((l) => {
         const c = cout(l.prix_revient, marge);
-        const q = nombre(l.quantite) * facteur(l.base, agents, pieces);          // quantité RETENUE
+        const q = nombre(l.quantite) * facteur(l.base, agents, pieces, clients);          // quantité RETENUE
         return { ...l, quantite_retenue: Math.round(q * 100) / 100, cout: c, total: Math.round(q * c), total_revient: Math.round(q * nombre(l.prix_revient)) };
       })
       .sort((a, b) => String(a.categorie || "").localeCompare(String(b.categorie || ""), "fr", { sensitivity: "base" })

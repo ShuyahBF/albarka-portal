@@ -25,6 +25,8 @@ const CONFIG = { titre: "Essai", agents: 3, clients: 60, pieces: 3000, marge: 0,
   { id: "b", categorie: "Hébergement", intitule: "Render", quantite: 1, prix_revient: 18000, periodicite: "mensuel" },
 ] };
 
+const ONGLETS = [{ numero: 1, nom: "Scénario 1" }, { numero: 2, nom: "Montée en charge" }, { numero: 3, nom: "Scénario 3" }];
+
 // Remplit un champ contrôlé par React (la valeur passe par le mutateur natif, puis l'événement « input »)
 const saisir = (champ, valeur) => act(() => {
   Object.getOwnPropertyDescriptor(Object.getPrototypeOf(champ), "value").set.call(champ, valeur);
@@ -32,7 +34,7 @@ const saisir = (champ, valeur) => act(() => {
 });
 
 test("les lignes s'affichent avec leurs totaux, et la marge recalcule le coût", async () => {
-  mockGet.mockResolvedValue({ data: { configuration: CONFIG } });
+  mockGet.mockResolvedValue({ data: { configuration: CONFIG, scenario: 1, scenarios: ONGLETS } });
   const conteneur = document.createElement("div"); document.body.appendChild(conteneur);
   const racine = createRoot(conteneur);
   await act(async () => { racine.render(<ConfigurateurCouts parametrage />); });
@@ -53,7 +55,7 @@ test("les lignes s'affichent avec leurs totaux, et la marge recalcule le coût",
 
 test("lots 125 et 126 — le DG consulte : prix total de chaque ligne, ni prix de revient, ni marge, ni saisie", async () => {
   // Réponse du serveur pour le DG : montants déjà calculés, sans prix de revient ni marge
-  mockGet.mockResolvedValue({ data: { acces: "consultation", configuration: { titre: "Essai", mois: 12, agents: 3, pieces: 3000 },
+  mockGet.mockResolvedValue({ data: { acces: "consultation", scenario: 1, scenarios: ONGLETS, configuration: { titre: "Essai", nom: "Scénario 1", mois: 12, agents: 3, clients: 60, pieces: 3000 },
     calcul: { mois: 12, global: { initial: 1125000, mensuel: 22500, recurrent: 270000, total: 1395000 }, sections: [
       { periodicite: "unique", titre: "Investissement initial", total: 1125000, lignes: [{ id: "a", categorie: "Matériel de terrain", intitule: "Scanner", quantite: 3, total: 1125000 }] },
       { periodicite: "mensuel", titre: "Coûts récurrents, par mois", total: 22500, lignes: [{ id: "b", categorie: "Hébergement", intitule: "Render", quantite: 1, total: 22500 }] },
@@ -64,7 +66,7 @@ test("lots 125 et 126 — le DG consulte : prix total de chaque ligne, ni prix d
   await act(() => new Promise((r) => setTimeout(r, 30)));
   const texte = conteneur.textContent.replace(/[\u202f\u00a0]/g, " ");
   // Lot 127 : l'écran du portail demande la consultation au serveur (même pour le super admin)
-  expect(mockGet).toHaveBeenLastCalledWith("/admin/configurateur-couts", { params: { vue: "consultation" } });
+  expect(mockGet).toHaveBeenLastCalledWith("/admin/configurateur-couts", { params: { vue: "consultation", scenario: 1 } });
   expect(texte).toContain("Scanner");
   expect(texte).toContain("Prix total");
   expect(texte).toContain("1 125 000");
@@ -77,8 +79,8 @@ test("lots 125 et 126 — le DG consulte : prix total de chaque ligne, ni prix d
   expect(conteneur.querySelector('[data-testid="configurateur-enregistrer"]')).toBeNull();
   expect(texte).not.toContain("Nouvelle ligne");
   expect(conteneur.querySelector('[aria-label^="Modifier"]')).toBeNull();
-  // Il reste un seul bouton : l'impression
-  expect([...conteneur.querySelectorAll("button")].map((b) => b.textContent.trim())).toEqual(["Imprimer"]);
+  // Il reste l'impression et les trois onglets de scénario (lot 129)
+  expect([...conteneur.querySelectorAll("button")].map((b) => b.textContent.trim())).toEqual(["Imprimer", "Scénario 1", "Montée en charge", "Scénario 3"]);
   // Lot 128 : la mention sous le titre (titre du chiffrage, formule) n'est pas affichée en consultation
   expect(texte).not.toContain("Essai");
   expect(texte).not.toContain("Montants en FCFA");
@@ -91,8 +93,19 @@ test("lots 125 et 126 — le DG consulte : prix total de chaque ligne, ni prix d
     { periodicite: "mensuel", titre: "Coûts récurrents, par mois", total: 22500, lignes: [] }] } } });
   await saisir(conteneur.querySelector('[data-testid="essai-agents"]'), "5");
   await act(() => new Promise((r) => setTimeout(r, 450)));
-  expect(mockGet).toHaveBeenCalledWith("/admin/configurateur-couts", { params: { vue: "consultation", agents: 5, pieces: 3000, mois: 12 } });
+  expect(mockGet).toHaveBeenCalledWith("/admin/configurateur-couts", { params: { vue: "consultation", scenario: 1, agents: 5, clients: 60, pieces: 3000, mois: 12 } });
   expect(conteneur.textContent.replace(/[\u202f\u00a0]/g, " ")).toContain("2 145 000");
   expect(conteneur.textContent).toContain("Valeurs de départ");
+  // Lot 129 : le DG règle aussi les clients ; ouvrir un autre onglet lit CE scénario, et le premier garde son essai
+  expect(conteneur.querySelector('[data-testid="essai-clients"]').value).toBe("60");
+  mockGet.mockClear();
+  mockGet.mockResolvedValue({ data: { acces: "consultation", scenario: 2, scenarios: ONGLETS, configuration: { titre: "Essai", nom: "Montée en charge", mois: 24, agents: 6, clients: 80, pieces: 5000 },
+    calcul: { mois: 24, global: { initial: 1, mensuel: 1, recurrent: 24, total: 25 }, sections: [] } } });
+  await act(async () => { conteneur.querySelector('[data-testid="scenario-2"]').click(); });
+  await act(() => new Promise((r) => setTimeout(r, 30)));
+  expect(mockGet).toHaveBeenCalledWith("/admin/configurateur-couts", { params: { vue: "consultation", scenario: 2 } });
+  expect(conteneur.querySelector('[data-testid="scenario-2"]').getAttribute("aria-selected")).toBe("true");
+  expect(conteneur.querySelector('[data-testid="essai-agents"]').value).toBe("6");                // ses propres hypothèses
+  expect(conteneur.querySelector('[data-testid="scenario-1"]').textContent).toContain("•");      // essai en cours sur le scénario 1
   act(() => racine.unmount());
 });
