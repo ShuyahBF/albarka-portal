@@ -7,5 +7,5 @@
 # Effet voulu : ce fichier étant dans le dossier backend, sa modification force
 # Render à redéployer le serveur, ce qui incrémente aussi le numéro de version
 # (1.N, compteur de déploiements, voir version_deploiement.py).
-LOT = "133"
-LOT_LIBELLE = "Configurateur de coûts : onglet « Graphiques » — coûts des trois scénarios (initial, récurrent par mois, global), actualisés en temps réel."
+LOT = "134"
+LOT_LIBELLE = "Configurateur de coûts : impression des graphiques et vue d'ensemble sur un seul graphique ; onglet actif mis en valeur sur tout le portail."

@@ -169,7 +169,15 @@ test("lot 133 — onglet « Graphiques » : relevé des trois scénarios, choix 
   expect(texte()).toContain("1 116 000"); expect(texte()).toContain("620 000"); expect(texte()).toContain("220 000");
   // Liste des graphes et une couleur différente par scénario
   const choix = conteneur.querySelector('[data-testid="graphe-choix"]');
-  expect([...choix.options].map((o) => o.value)).toEqual(["barres", "empile", "lignes", "aires", "camembert"]);
+  expect([...choix.options].map((o) => o.value)).toEqual(["ensemble", "barres", "empile", "lignes", "aires", "camembert"]);
+  // Lot 134 : la vue d'ensemble (un seul graphique) s'ouvre par défaut ; « Imprimer » écrit une page avec le tableau des valeurs
+  expect(choix.value).toBe("ensemble");
+  expect(conteneur.querySelector('[data-testid="graphe-ensemble"]')).not.toBeNull();
+  const ecrit = jest.fn();
+  window.open = jest.fn(() => ({ document: { write: ecrit, close: jest.fn() }, focus: jest.fn(), print: jest.fn() }));
+  await act(async () => { conteneur.querySelector('[data-testid="graphe-imprimer"]').click(); });
+  expect(ecrit.mock.calls[0][0].replace(/[\u00a0\u202f]/g, " ")).toContain("1 116 000");
+  expect(ecrit.mock.calls[0][0]).toContain("Tous les coûts des trois scénarios");
   const couleurs = [...conteneur.querySelectorAll('[data-testid="graphe-legende"] span span')].map((x) => x.style.background);
   expect(new Set(couleurs).size).toBe(3);
   await act(async () => { choix.value = "lignes"; choix.dispatchEvent(new Event("change", { bubbles: true })); });
