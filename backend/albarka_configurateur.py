@@ -501,6 +501,20 @@ async def reinitialiser(scenario: int = NumeroScenario, user: dict = Depends(req
     return {**_vue(config), "categories": await lire_categories(scenarios), "scenario": scenario, "scenarios": _onglets(scenarios)}
 
 
+@router.post("/copier")
+async def copier(source: int = Query(ge=1, le=SCENARIOS_MAX), cible: int = Query(ge=1, le=SCENARIOS_MAX), user: dict = Depends(require_admin_portail)):
+    """Lot 132 — recopie le scénario `source` ENREGISTRÉ dans le scénario `cible` (1 vers 2, 3 vers 1…) : marge, durée,
+    hypothèses et lignes de la cible sont remplacées ; la cible garde son NOM (son onglet) ; la source ne bouge pas."""
+    if source == cible:
+        raise HTTPException(status_code=400, detail="Choisissez un scénario de destination différent du scénario copié")
+    scenarios = await lire_tout()
+    # Copie indépendante (les lignes ne sont pas partagées), puis le nom de la cible est conservé
+    copie = _scenario(scenarios[source - 1], cible)
+    copie["nom"] = scenarios[cible - 1].get("nom") or f"Scénario {cible}"
+    scenarios = await ecrire(cible, copie)
+    return {"source": source, "cible": cible, "scenarios": _onglets(scenarios), "categories": await lire_categories(scenarios)}
+
+
 class CategorieCorps(BaseModel):
     nom: str = Field(min_length=1, max_length=60)
     ancien: Optional[str] = Field(default=None, max_length=60)      # renommage : nom actuel

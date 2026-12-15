@@ -48,6 +48,14 @@ test("les lignes s'affichent avec leurs totaux, et la marge recalcule le coût",
   expect(texte()).toContain("Hébergement");
   expect(texte()).toContain("900 000");
   expect(texte()).toContain("1 116 000");
+  // Lot 132 : « Copier vers… » propose les AUTRES scénarios et envoie la copie après confirmation
+  const liste = conteneur.querySelector('[data-testid="configurateur-copier"]');
+  expect([...liste.options].map((o) => o.value)).toEqual(["", "2", "3"]);
+  window.confirm = jest.fn(() => true);
+  mockPost.mockResolvedValue({ data: { scenarios: ONGLETS, categories: [{ nom: "Assurance", lignes: 0 }, { nom: "Hébergement", lignes: 3 }, { nom: "Matériel de terrain", lignes: 3 }] } });
+  await act(async () => { liste.value = "3"; liste.dispatchEvent(new Event("change", { bubbles: true })); });
+  expect(window.confirm).toHaveBeenCalled();
+  expect(mockPost).toHaveBeenCalledWith("/admin/configurateur-couts/copier", null, { params: { source: 1, cible: 3 } });
   // Marge de 25 % : coût du scanner 375 000, total 1 125 000
   await saisir(conteneur.querySelector('[data-testid="configurateur-marge"]'), "25");
   expect(texte()).toContain("375 000");

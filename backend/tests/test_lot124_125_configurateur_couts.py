@@ -324,3 +324,32 @@ def test_lot131_le_super_admin_gere_les_categories(env):
         assert env.put(CAT, headers=e, json={"ancien": "Connexion", "nom": "X"}).status_code == 403
         assert env.delete(f"{CAT}?nom=Assurance", headers=e).status_code == 403
     assert "categories" not in env.get(BASE, headers={"X-User": "dg"}).json() or env.get(BASE, headers={"X-User": "dg"}).json()["categories"] == []
+
+
+def test_lot132_copie_d_un_scenario_vers_un_autre(env):
+    """Le super admin recopie un scénario dans un autre : la cible prend marge, hypothèses et lignes, garde son nom ;
+    la source et le troisième scénario ne bougent pas ; le DG ne peut pas copier."""
+    deux = env.get(f"{BASE}?scenario=2", headers=ADMIN).json()
+    trois_avant = env.get(f"{BASE}?scenario=3", headers=ADMIN).json()
+    lignes = deux["configuration"]["lignes"][:-1]                                    # une ligne en moins dans le scénario 2
+    env.put(f"{BASE}?scenario=2", headers=ADMIN, json=_corps(deux["configuration"], agents=6, marge=10, nom="Montée en charge", lignes=lignes))
+    env.put(f"{BASE}?scenario=1", headers=ADMIN, json=_corps(deux["configuration"], nom="Prudent"))
+    source = env.get(f"{BASE}?scenario=2", headers=ADMIN).json()
+    # 2 vers 1
+    r = env.post(f"{BASE}/copier?source=2&cible=1", headers=ADMIN)
+    assert r.status_code == 200 and [x["nom"] for x in r.json()["scenarios"]] == ["Prudent", "Montée en charge", "Scénario 3"]
+    un = env.get(f"{BASE}?scenario=1", headers=ADMIN).json()
+    assert un["calcul"] == source["calcul"] and un["configuration"]["agents"] == 6 and un["configuration"]["marge"] == 10
+    assert un["configuration"]["nom"] == "Prudent" and len(un["configuration"]["lignes"]) == len(lignes)
+    relu = env.get(f"{BASE}?scenario=2", headers=ADMIN).json()                           # la source ne bouge pas
+    assert relu["configuration"] == source["configuration"] and relu["calcul"] == source["calcul"]
+    assert env.get(f"{BASE}?scenario=3", headers=ADMIN).json()["calcul"] == trois_avant["calcul"]
+    # Copie indépendante : modifier ensuite le scénario 1 ne change pas le 2
+    env.put(f"{BASE}?scenario=1", headers=ADMIN, json=_corps(un["configuration"], agents=9))
+    assert env.get(f"{BASE}?scenario=2", headers=ADMIN).json()["configuration"]["agents"] == 6
+    # 1 vers 3, puis refus : même scénario, numéro hors bornes, DG
+    assert env.post(f"{BASE}/copier?source=1&cible=3", headers=ADMIN).status_code == 200
+    assert env.get(f"{BASE}?scenario=3", headers=ADMIN).json()["configuration"]["agents"] == 9
+    assert env.post(f"{BASE}/copier?source=2&cible=2", headers=ADMIN).status_code == 400
+    assert env.post(f"{BASE}/copier?source=1&cible=4", headers=ADMIN).status_code == 422
+    assert env.post(f"{BASE}/copier?source=1&cible=2", headers={"X-User": "dg"}).status_code == 403
