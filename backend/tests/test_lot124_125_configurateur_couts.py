@@ -129,6 +129,10 @@ def test_le_dg_consulte_sans_prix_de_revient_ni_marge(env):
     assert "<th class='n'>Coût</th>" in env.get(f"{BASE}/page?version=client", headers=ADMIN).text
     assert env.get(f"{BASE}/page", headers=DG).status_code == 403
     assert env.get(f"{BASE}/page?version=interne", headers=DG).status_code == 403
+    # Lot 127 : depuis le portail, le super admin reçoit EXACTEMENT la vue du DG (écran et page à imprimer)
+    assert env.get(f"{BASE}?vue=consultation", headers=ADMIN).json() == vue
+    assert env.get(f"{BASE}/page?version=total", headers=ADMIN).text.split("édité le")[1][20:] == client.text.split("édité le")[1][20:]
+    assert env.get(BASE, headers=ADMIN).json()["acces"] == "complet"                 # Paramétrage : vue complète
     # Aucune écriture
     assert env.post(f"{BASE}/reinitialiser", headers=DG).status_code == 403
     assert env.put(BASE, headers=DG, json={"titre": "x", "marge": 0, "mois": 12, "lignes": []}).status_code == 403

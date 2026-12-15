@@ -35,7 +35,7 @@ test("les lignes s'affichent avec leurs totaux, et la marge recalcule le coût",
   mockGet.mockResolvedValue({ data: { configuration: CONFIG } });
   const conteneur = document.createElement("div"); document.body.appendChild(conteneur);
   const racine = createRoot(conteneur);
-  await act(async () => { racine.render(<ConfigurateurCouts />); });
+  await act(async () => { racine.render(<ConfigurateurCouts parametrage />); });
   await act(() => new Promise((r) => setTimeout(r, 30)));
   const texte = () => conteneur.textContent.replace(/[  ]/g, " ");
   // Sans marge : 3 × 300 000 = 900 000 ; récurrent 18 000 × 12 = 216 000 ; global 1 116 000
@@ -77,5 +77,7 @@ test("lots 125 et 126 — le DG consulte : prix total de chaque ligne, ni prix d
   expect(conteneur.querySelector('[aria-label^="Modifier"]')).toBeNull();
   // Il reste un seul bouton : l'impression
   expect([...conteneur.querySelectorAll("button")].map((b) => b.textContent.trim())).toEqual(["Imprimer"]);
+  // Lot 127 : l'écran du portail demande la consultation au serveur (même pour le super admin)
+  expect(mockGet).toHaveBeenLastCalledWith("/admin/configurateur-couts", { params: { vue: "consultation" } });
   act(() => racine.unmount());
 });

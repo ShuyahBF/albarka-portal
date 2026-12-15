@@ -17,6 +17,8 @@ DROITS (lot 125, demande du propriétaire du 15/12/2026 : « visible que du supe
   - DG du cabinet : CONSULTATION seulement — il ne voit que le PRIX TOTAL de chaque ligne et les totaux (lot 126), à
     l'écran comme à l'impression ; le serveur ne lui envoie NI le prix de revient, NI la marge, NI le coût unitaire (ils sont retirés de la réponse, pas seulement masqués à l'écran) ;
   - tout autre compte (superviseur, direction, personnel, client) : refusé.
+  Lot 127 : depuis le PORTAIL (menu), le super admin voit exactement la vue du DG (`?vue=consultation`), sans avoir à
+  se connecter avec le compte du DG ; la saisie se fait dans Paramètres → « Configurateur de coûts ».
 La page à imprimer « version client » ne montre ni le prix de revient ni la marge.
 
 Pour un développeur WinDev : un seul enregistrement dans la collection `configurateur_couts` (comme un fichier de
@@ -270,9 +272,11 @@ class ConfigurationCorps(BaseModel):
 
 
 @router.get("")
-async def obtenir(user: dict = Depends(require_lecture)):
+async def obtenir(vue: str = "", user: dict = Depends(require_lecture)):
+    """`?vue=consultation` (lot 127) : le super admin reçoit la même vue que le DG (écran du portail)."""
     config = await lire()
-    return _vue(config) if niveau_acces(user) == "complet" else _vue_consultation(config)
+    complet = niveau_acces(user) == "complet" and vue != "consultation"
+    return _vue(config) if complet else _vue_consultation(config)
 
 
 @router.put("")
@@ -301,8 +305,8 @@ async def reinitialiser(user: dict = Depends(require_admin_portail)):
 @router.get("/page")
 async def page(version: str = "interne", user: dict = Depends(require_lecture)):
     """Page HTML à imprimer : jamais gardée en cache, type non deviné, isolée (bac à sable) ; « allow-modals » permet le bouton Imprimer."""
-    if version not in ("interne", "client"):
-        raise HTTPException(status_code=422, detail="Version attendue : interne ou client")
+    if version not in ("interne", "client", "total"):
+        raise HTTPException(status_code=422, detail="Version attendue : interne, client ou total")
     # Le DG n'imprime que la version client : la version interne porte le prix de revient et la marge
     if version == "interne" and niveau_acces(user) != "complet":
         raise HTTPException(status_code=403, detail="Version interne réservée à l'administrateur du portail")
