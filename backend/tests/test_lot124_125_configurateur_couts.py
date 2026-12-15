@@ -372,3 +372,50 @@ def test_lot133_graphique_des_trois_scenarios_pour_le_super_admin_et_le_dg(env):
     env.put(f"{BASE}/hypotheses?scenario=3", headers={"X-User": "dg"}, json={"mois": 24, "agents": 3, "clients": 60, "pieces": 3000})
     assert env.get(f"{BASE}/graphique", headers=ADMIN).json()["scenarios"][2]["total"] == 2_900_000 + 144_700 * 24
     assert env.get(f"{BASE}/graphique", headers={"X-User": "sup"}).status_code == 403
+
+
+# ───────────────────────── Lot 136 — export et import ─────────────────────────
+
+def test_lot136_export_puis_import_conserve_les_intitules_existants(env):
+    """L'export donne catégories, éléments et coûts ; à l'import, un intitulé déjà présent est conservé tel quel,
+    un élément nouveau est ajouté avec tous ses champs, une catégorie nouvelle rejoint la liste."""
+    export = env.get(f"{BASE}/export", headers=ADMIN)
+    assert export.status_code == 200 and "attachment" in export.headers["content-disposition"]
+    fichier = export.json()
+    assert fichier["format"] == "configurateur-couts" and fichier["origine"] == "ALBARKA" and len(fichier["scenarios"]) == 3
+    premiere = fichier["scenarios"][0]["lignes"][0]
+    assert set(premiere) == {"categorie", "intitule", "quantite", "prix_revient", "periodicite", "base"}   # aucun identifiant interne
+    avant = env.get(BASE, headers=ADMIN).json()["configuration"]
+    nombre, marge = len(avant["lignes"]), avant["marge"]
+
+    # Fichier modifié : un intitulé existant avec un autre prix, un élément nouveau, une catégorie nouvelle, une autre marge
+    fichier["scenarios"] = [{"numero": 1, "nom": "Venu d'ailleurs", "marge": 77, "mois": 36, "lignes": [
+        {**premiere, "intitule": "  " + premiere["intitule"].upper() + " ", "prix_revient": 1, "quantite": 99},
+        {"categorie": "Logiciels", "intitule": "Licence de signature", "quantite": 2, "prix_revient": 40000, "periodicite": "mensuel", "base": "agent"}]}]
+    fichier["categories"] = ["Logiciels", "Sécurité"]
+    r = env.post(f"{BASE}/import", json=fichier, headers=ADMIN)
+    assert r.status_code == 200, r.text
+    assert r.json()["import"] == {"ajoutees": 1, "conservees": 1, "categories": 2}
+    apres = r.json()["configuration"]
+    assert len(apres["lignes"]) == nombre + 1 and apres["marge"] == marge              # marge du scénario conservée
+    gardee = next(x for x in apres["lignes"] if x["intitule"] == premiere["intitule"])
+    assert gardee["prix_revient"] == premiere["prix_revient"] and gardee["quantite"] == premiere["quantite"]
+    ajoutee = next(x for x in apres["lignes"] if x["intitule"] == "Licence de signature")
+    assert (ajoutee["categorie"], ajoutee["quantite"], ajoutee["prix_revient"], ajoutee["periodicite"], ajoutee["base"]) == ("Logiciels", 2, 40000, "mensuel", "agent")
+    assert {"Logiciels", "Sécurité"} <= {c["nom"] for c in r.json()["categories"]}
+    # Les scénarios 2 et 3, absents du fichier, ne bougent pas ; un second import identique n'ajoute plus rien
+    assert len(env.get(f"{BASE}?scenario=2", headers=ADMIN).json()["configuration"]["lignes"]) == nombre
+    assert env.post(f"{BASE}/import", json=fichier, headers=ADMIN).json()["import"] == {"ajoutees": 0, "conservees": 2, "categories": 0}
+
+
+def test_lot136_import_refuse_un_fichier_etranger_et_les_autres_comptes(env):
+    """Seul le compte qui a la saisie exporte et importe (le fichier porte les prix de revient) ; fichier inconnu refusé."""
+    for qui in ("dg", "sup", "client"):
+        assert env.get(f"{BASE}/export", headers={"X-User": qui}).status_code == 403
+        assert env.post(f"{BASE}/import", json={}, headers={"X-User": qui}).status_code == 403
+    assert env.post(f"{BASE}/import", json={"format": "autre", "scenarios": []}, headers=ADMIN).status_code == 422
+    mauvais = {"format": "configurateur-couts", "version": 1, "scenarios": [{"numero": 1, "lignes": [
+        {"categorie": "X", "intitule": "Y", "periodicite": "annuel"}]}]}
+    assert env.post(f"{BASE}/import", json=mauvais, headers=ADMIN).status_code == 422
+    double = {"format": "configurateur-couts", "version": 1, "scenarios": [{"numero": 2}, {"numero": 2}]}
+    assert env.post(f"{BASE}/import", json=double, headers=ADMIN).status_code == 422

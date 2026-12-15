@@ -8,7 +8,7 @@
   API : /admin/configurateur-couts (backend/albarka_configurateur.py). Calculs : lib/configurateurCouts.js.
 */
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { Calculator, Pencil, Percent, Plus, Printer, RotateCcw, Save, Trash2, Hash, Tag, FileText, Coins, CalendarClock, Users, Building2, Files, Tags, Check, X, Copy, BarChart3 } from "lucide-react";
+import { Calculator, Pencil, Percent, Plus, Printer, RotateCcw, Save, Trash2, Hash, Tag, FileText, Coins, CalendarClock, Users, Building2, Files, Tags, Check, X, Copy, BarChart3, Download, Upload } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -192,6 +192,39 @@ export default function ConfigurateurCouts({ parametrage = false }) {
     } catch (e) { toast.error(extractError(e, "Copie impossible"), { id: attente }); } finally { setOccupe(false); }
   };
 
+  // Lot 136 — Export : le serveur fournit le fichier (catégories, éléments et coûts des 3 scénarios), le navigateur le télécharge.
+  // Le même fichier se réimporte ici ou sur SAWALI.
+  const exporter = async () => {
+    const attente = toast.loading("Export en cours…");
+    try {
+      const { data } = await apiClient.get("/admin/configurateur-couts/export", { responseType: "blob" });
+      const lien = document.createElement("a");
+      lien.href = URL.createObjectURL(new Blob([data], { type: "application/json" }));
+      lien.download = `configurateur-couts-albarka-${new Date().toISOString().slice(0, 10)}.json`;
+      lien.click();
+      URL.revokeObjectURL(lien.href);
+      toast.success("Fichier exporté : catégories, éléments et coûts des 3 scénarios", { id: attente });
+    } catch (e) { toast.error(extractError(e, "Export impossible"), { id: attente }); }
+  };
+
+  // Lot 136 — Import : le fichier choisi est lu puis envoyé au serveur, qui AJOUTE les éléments nouveaux.
+  // Un élément dont l'intitulé existe déjà dans le scénario est conservé tel quel (rien n'est écrasé).
+  const importer = async (fichier) => {
+    if (!fichier) return;
+    let contenu;
+    try { contenu = JSON.parse(await fichier.text()); } catch { toast.error("Ce fichier n'est pas un export du configurateur"); return; }
+    const nb = (contenu.scenarios || []).reduce((n, x) => n + (x.lignes || []).length, 0);
+    if (!window.confirm(`Importer « ${fichier.name} » (origine : ${contenu.origine || "inconnue"}, ${nb} ligne(s)) ? Les lignes dont l'intitulé existe déjà sont conservées telles quelles ; seules les lignes nouvelles sont ajoutées.`)) return;
+    setOccupe(true);
+    const attente = toast.loading("Import en cours…");
+    try {
+      const { data } = await apiClient.post("/admin/configurateur-couts/import", contenu, { params: { scenario } });
+      setCalculServeur(data.calcul); setConfig(data.configuration); setOnglets(data.scenarios || []); setCats(data.categories || []); setModifie(false);
+      const r = data.import || {};
+      toast.success(`Import terminé : ${r.ajoutees || 0} ligne(s) ajoutée(s), ${r.conservees || 0} conservée(s), ${r.categories || 0} catégorie(s) nouvelle(s)`, { id: attente });
+    } catch (e) { toast.error(extractError(e, "Import impossible"), { id: attente }); } finally { setOccupe(false); }
+  };
+
   // Impression : la page HTML vient du serveur (donc du chiffrage ENREGISTRÉ) et s'ouvre dans un nouvel onglet
   const imprimer = async (version) => {
     const attente = toast.loading("Préparation de la page à imprimer en cours…");
@@ -247,6 +280,14 @@ export default function ConfigurateurCouts({ parametrage = false }) {
             </select>
           </label>
           )}
+          {/* Lot 136 — export et import du chiffrage (fichier commun avec SAWALI) : compte qui a la saisie seulement */}
+          {complet && (<>
+          <Button size="sm" variant="outline" disabled={modifie || occupe} title={modifie ? "Enregistrez d'abord : l'export reprend le chiffrage enregistré" : "Télécharger les catégories, éléments et coûts des 3 scénarios"} onClick={exporter} data-testid="configurateur-exporter"><Download className="w-4 h-4 mr-1" /> Exporter</Button>
+          <label className={`inline-flex items-center rounded-md border border-slate-300 bg-white px-3 h-9 text-sm font-medium ${modifie || occupe ? "opacity-50 pointer-events-none" : "cursor-pointer hover:bg-slate-50"}`} title={modifie ? "Enregistrez d'abord vos changements" : "Importer un fichier exporté d'ALBARKA ou de SAWALI : les intitulés déjà présents sont conservés"}>
+            <Upload className="w-4 h-4 mr-1" /> Importer
+            <input type="file" accept="application/json,.json" className="hidden" disabled={modifie || occupe} onChange={(e) => { const f = e.target.files[0]; e.target.value = ""; importer(f); }} data-testid="configurateur-importer" />
+          </label>
+          </>)}
           {complet && (
           <Button size="sm" variant="ghost" disabled={occupe} onClick={reinitialiser}><RotateCcw className="w-4 h-4 mr-1" /> Chiffrage de départ</Button>
           )}
