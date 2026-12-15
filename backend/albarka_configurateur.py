@@ -35,6 +35,10 @@ configuration et ses coûts ; au départ tous les mêmes ») :
   - toutes les routes prennent `?scenario=1|2|3` (1 par défaut) ; un chiffrage d'avant le lot 129 est recopié dans les 3 ;
   - le DG règle aussi le nombre de CLIENTS ; une ligne peut être comptée « par client » (base `client`).
 
+RÉGLAGES DU DG ENREGISTRÉS (lot 130, demande du propriétaire du 15/12/2026 : « Enregistrer ses réglages ») :
+  PUT /api/admin/configurateur-couts/hypotheses?scenario=   durée, agents, clients, pièces du scénario — DG et super admin.
+  Seules ces 4 valeurs sont écrites ; lignes, marge et prix restent au super admin (Paramètres).
+
 Pour un développeur WinDev : un seul enregistrement dans la collection `configurateur_couts` (comme un fichier de
 paramètres à une ligne) ; les montants ne sont JAMAIS stockés, ils sont recalculés à chaque lecture.
 """
@@ -424,6 +428,30 @@ async def enregistrer(payload: ConfigurationCorps, scenario: int = NumeroScenari
               "modifie_par": user.get("email") or user.get("id")}
     scenarios = await ecrire(scenario, config)             # ce scénario seulement
     return {**_vue(config), "scenario": scenario, "scenarios": _onglets(scenarios)}
+
+
+class HypothesesCorps(BaseModel):
+    """Les 4 réglages que le DG peut enregistrer (lot 130) ; rien d'autre n'est accepté."""
+    mois: int = Field(ge=1, le=120)
+    agents: int = Field(ge=1, le=AGENTS_MAX)
+    clients: int = Field(ge=0, le=1_000_000)
+    pieces: int = Field(ge=0, le=PIECES_MAX)
+
+
+@router.put("/hypotheses")
+async def enregistrer_hypotheses(payload: HypothesesCorps, scenario: int = NumeroScenario, user: dict = Depends(require_lecture)):
+    """Enregistre la durée et les hypothèses d'UN scénario (DG ou super admin). Les lignes, la marge et les prix ne sont
+    ni lus ni modifiés ici ; la réponse est la vue de consultation (sans prix de revient ni marge)."""
+    scenarios = await lire_tout()
+    config = scenarios[scenario - 1]
+    champs = {"mois": payload.mois, "agents": payload.agents, "clients": payload.clients, "pieces": payload.pieces,
+              "hypotheses": texte_hypotheses(payload.agents, payload.clients, payload.pieces),
+              "hypotheses_modifiees_le": datetime.now(timezone.utc).isoformat(),
+              "hypotheses_modifiees_par": user.get("email") or user.get("id")}
+    config.update(champs)
+    # Écriture ciblée : seulement ces champs du scénario (jamais ses lignes ni sa marge)
+    await db.configurateur_couts.update_one({"id": IDENTIFIANT}, {"$set": {f"scenarios.{scenario - 1}.{k}": v for k, v in champs.items()}})
+    return {**_vue_consultation(config), "scenario": scenario, "scenarios": _onglets(scenarios)}
 
 
 @router.post("/reinitialiser")

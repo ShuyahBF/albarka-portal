@@ -7,7 +7,8 @@ import { act } from "react-dom/test-utils";
 
 // Serveur, toasts et composants d'interface remplacés par des doublures simples
 const mockGet = jest.fn();
-jest.mock("@/lib/api", () => ({ apiClient: { get: (...a) => mockGet(...a), put: jest.fn(), post: jest.fn() }, extractError: (e, f) => f || "erreur" }), { virtual: true });
+const mockPut = jest.fn();
+jest.mock("@/lib/api", () => ({ apiClient: { get: (...a) => mockGet(...a), put: (...a) => mockPut(...a), post: jest.fn() }, extractError: (e, f) => f || "erreur" }), { virtual: true });
 jest.mock("sonner", () => ({ toast: { success: jest.fn(), error: jest.fn(), loading: jest.fn(() => "t") } }), { virtual: true });
 jest.mock("@/components/ui/button", () => ({ Button: ({ children, ...p }) => <button {...p}>{children}</button> }), { virtual: true });
 jest.mock("@/components/ui/dialog", () => {
@@ -95,7 +96,8 @@ test("lots 125 et 126 — le DG consulte : prix total de chaque ligne, ni prix d
   await act(() => new Promise((r) => setTimeout(r, 450)));
   expect(mockGet).toHaveBeenCalledWith("/admin/configurateur-couts", { params: { vue: "consultation", scenario: 1, agents: 5, clients: 60, pieces: 3000, mois: 12 } });
   expect(conteneur.textContent.replace(/[\u202f\u00a0]/g, " ")).toContain("2 145 000");
-  expect(conteneur.textContent).toContain("Valeurs de départ");
+  expect(conteneur.textContent).toContain("Modifié, non enregistré");
+  expect(conteneur.textContent).toContain("Annuler");
   // Lot 129 : le DG règle aussi les clients ; ouvrir un autre onglet lit CE scénario, et le premier garde son essai
   expect(conteneur.querySelector('[data-testid="essai-clients"]').value).toBe("60");
   mockGet.mockClear();
@@ -107,5 +109,15 @@ test("lots 125 et 126 — le DG consulte : prix total de chaque ligne, ni prix d
   expect(conteneur.querySelector('[data-testid="scenario-2"]').getAttribute("aria-selected")).toBe("true");
   expect(conteneur.querySelector('[data-testid="essai-agents"]').value).toBe("6");                // ses propres hypothèses
   expect(conteneur.querySelector('[data-testid="scenario-1"]').textContent).toContain("•");      // essai en cours sur le scénario 1
+  // Lot 130 : de retour sur le scénario 1, le DG enregistre son essai (5 agents) — seules les 4 hypothèses partent
+  await act(async () => { conteneur.querySelector('[data-testid="scenario-1"]').click(); });
+  await act(() => new Promise((r) => setTimeout(r, 450)));
+  expect(conteneur.querySelector('[data-testid="essai-agents"]').value).toBe("5");
+  mockPut.mockResolvedValue({ data: { acces: "consultation", scenario: 1, scenarios: ONGLETS, configuration: { titre: "Essai", nom: "Scénario 1", mois: 24, agents: 5, clients: 80, pieces: 5000 },
+    calcul: { mois: 24, global: { initial: 7, mensuel: 1, recurrent: 24, total: 31 }, sections: [] } } });
+  await act(async () => { conteneur.querySelector('[data-testid="essai-enregistrer"]').click(); });
+  expect(mockPut).toHaveBeenCalledWith("/admin/configurateur-couts/hypotheses", { mois: 12, agents: 5, clients: 60, pieces: 3000 }, { params: { scenario: 1 } });
+  expect(conteneur.querySelector('[data-testid="essai-enregistrer"]')).toBeNull();                 // plus rien à enregistrer
+  expect(conteneur.textContent).not.toContain("Modifié, non enregistré");
   act(() => racine.unmount());
 });

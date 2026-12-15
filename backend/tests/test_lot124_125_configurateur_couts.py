@@ -257,3 +257,30 @@ def test_lot129_un_chiffrage_d_avant_est_recopie_dans_les_trois_scenarios(env):
         vue = env.get(f"{BASE}?scenario={n}", headers=ADMIN).json()
         assert vue["configuration"]["marge"] == 20 and vue["configuration"]["nom"] == f"Scénario {n}"
         assert vue["calcul"]["global"]["total"] == 4 * 2 * 600
+
+
+# ───────────────────────── Lot 130 : le DG enregistre ses réglages ─────────────────────────
+
+def test_lot130_le_dg_enregistre_duree_et_hypotheses_d_un_scenario(env):
+    DG = {"X-User": "dg"}
+    avant = env.get(f"{BASE}?scenario=2", headers=ADMIN).json()["configuration"]
+    r = env.put(f"{BASE}/hypotheses?scenario=2", headers=DG, json={"mois": 24, "agents": 5, "clients": 80, "pieces": 6000})
+    assert r.status_code == 200 and r.json()["acces"] == "consultation"
+    assert "prix_revient" not in r.text and "marge" not in r.text and '"cout"' not in r.text          # réponse sans rien d'interne
+    # Relu par le DG : ses réglages sont gardés, pour ce scénario seulement
+    relu = env.get(f"{BASE}?scenario=2", headers=DG).json()
+    assert relu["configuration"] == {"titre": avant["titre"], "nom": "Scénario 2", "mois": 24, "agents": 5, "clients": 80, "pieces": 6000}
+    assert relu["calcul"]["global"]["initial"] == 5 * 875_000 + 275_000
+    assert env.get(f"{BASE}?scenario=1", headers=DG).json()["configuration"]["agents"] == 3
+    # Côté super admin : mêmes hypothèses, lignes et marge intactes
+    apres = env.get(f"{BASE}?scenario=2", headers=ADMIN).json()["configuration"]
+    assert (apres["agents"], apres["clients"], apres["pieces"], apres["mois"]) == (5, 80, 6000, 24)
+    assert apres["lignes"] == avant["lignes"] and apres["marge"] == avant["marge"]
+    assert apres["hypotheses"] == "5 agents, 80 clients, environ 6 000 pièces par mois"
+    # Champs en trop ignorés (pas de marge ni de lignes par cette route) ; valeurs hors bornes et autres comptes refusés
+    env.put(f"{BASE}/hypotheses?scenario=2", headers=DG, json={"mois": 12, "agents": 3, "clients": 60, "pieces": 3000, "marge": 99, "lignes": []})
+    intact = env.get(f"{BASE}?scenario=2", headers=ADMIN).json()["configuration"]
+    assert intact["marge"] == avant["marge"] and intact["lignes"] == avant["lignes"]
+    assert env.put(f"{BASE}/hypotheses", headers=DG, json={"mois": 12, "agents": 0, "clients": 60, "pieces": 3000}).status_code == 422
+    for qui in ("sup", "direction", "client"):
+        assert env.put(f"{BASE}/hypotheses", headers={"X-User": qui}, json={"mois": 12, "agents": 3, "clients": 60, "pieces": 3000}).status_code == 403
