@@ -280,11 +280,12 @@ export default function ConfigurateurCouts({ parametrage = false }) {
             </select>
           </label>
           )}
+          {/* Pictogrammes : exporter = flèche qui sort (vers le haut), importer = flèche qui entre (vers le bas) */}
           {/* Lot 136 — export et import du chiffrage (fichier commun avec SAWALI) : compte qui a la saisie seulement */}
           {complet && (<>
-          <Button size="sm" variant="outline" disabled={modifie || occupe} title={modifie ? "Enregistrez d'abord : l'export reprend le chiffrage enregistré" : "Télécharger les catégories, éléments et coûts des 3 scénarios"} onClick={exporter} data-testid="configurateur-exporter"><Download className="w-4 h-4 mr-1" /> Exporter</Button>
+          <Button size="sm" variant="outline" disabled={modifie || occupe} title={modifie ? "Enregistrez d'abord : l'export reprend le chiffrage enregistré" : "Télécharger les catégories, éléments et coûts des 3 scénarios"} onClick={exporter} data-testid="configurateur-exporter"><Upload className="w-4 h-4 mr-1" /> Exporter</Button>
           <label className={`inline-flex items-center rounded-md border border-slate-300 bg-white px-3 h-9 text-sm font-medium ${modifie || occupe ? "opacity-50 pointer-events-none" : "cursor-pointer hover:bg-slate-50"}`} title={modifie ? "Enregistrez d'abord vos changements" : "Importer un fichier exporté d'ALBARKA ou de SAWALI : les lignes dont l'intitulé existe déjà sont mises à jour"}>
-            <Upload className="w-4 h-4 mr-1" /> Importer
+            <Download className="w-4 h-4 mr-1" /> Importer
             <input type="file" accept="application/json,.json" className="hidden" disabled={modifie || occupe} onChange={(e) => { const f = e.target.files[0]; e.target.value = ""; importer(f); }} data-testid="configurateur-importer" />
           </label>
           </>)}
