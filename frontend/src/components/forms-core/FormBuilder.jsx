@@ -230,7 +230,7 @@ export default function FormBuilder({ form, categories = [], onSave, saving = fa
 
       <div className={ui.tabs}>
         {[["questions", "Questions", ListOrdered], ["settings", "Réglages", Settings2]].map(([k, l, I]) => (
-          <button key={k} type="button" onClick={() => setTab(k)} className={ui.tab(tab === k)}><I className="h-4 w-4" /> {l}</button>
+          <button key={k} type="button" onClick={() => setTab(k)} role="tab" aria-selected={tab === k} className={ui.tab(tab === k)}><I className="h-4 w-4" /> {l}</button>
         ))}
       </div>
 

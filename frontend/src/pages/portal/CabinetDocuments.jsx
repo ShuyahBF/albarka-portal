@@ -67,7 +67,7 @@ export default function CabinetDocuments() {
         <div className="flex flex-wrap gap-2">
           {tabs.map((t) => (
             <button key={t.key} type="button" onClick={() => setTab(t.key)} data-testid={`cd-tab-${t.key}`}
-              className={`px-3 py-1.5 rounded-full text-sm border ${tab === t.key ? "bg-[#0F6B4A] text-white border-[#0F6B4A]" : "bg-white text-slate-700"}`}>
+              role="tab" aria-selected={tab === t.key} className={`px-3 py-1.5 rounded-full text-sm border ${tab === t.key ? "bg-[#0F6B4A] text-white border-[#0F6B4A]" : "bg-white text-slate-700"}`}>
               {t.label} <span className="opacity-70">({t.n})</span>
             </button>
           ))}

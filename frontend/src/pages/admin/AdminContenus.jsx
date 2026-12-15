@@ -135,7 +135,7 @@ export default function AdminContenus() {
       <div className="flex gap-2">
         {[["info", "Infos de la semaine"], ["formation", "Formations"]].map(([k, l]) => (
           <button key={k} type="button" onClick={() => setType(k)}
-            className={`px-3 py-1.5 rounded-full text-sm border ${type === k ? "bg-[#0F6B4A] text-white border-[#0F6B4A]" : "bg-white text-slate-700"}`}>{l}</button>
+            role="tab" aria-selected={type === k} className={`px-3 py-1.5 rounded-full text-sm border ${type === k ? "bg-[#0F6B4A] text-white border-[#0F6B4A]" : "bg-white text-slate-700"}`}>{l}</button>
         ))}
       </div>
       {type === "info" && (

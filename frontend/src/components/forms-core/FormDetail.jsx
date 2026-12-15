@@ -60,7 +60,7 @@ export default function FormDetail({ apiBase = "/forms", basePath = "/admin/form
       {/* Onglets soulignés */}
       <div className={ui.tabs}>
         {TABS.map(([k, l, I]) => (
-          <button key={k} type="button" onClick={() => setParams(k === "build" ? {} : { tab: k })} data-testid={`form-tab-${k}`} className={ui.tab(tab === k)}>
+          <button key={k} type="button" onClick={() => setParams(k === "build" ? {} : { tab: k })} data-testid={`form-tab-${k}`} role="tab" aria-selected={tab === k} className={ui.tab(tab === k)}>
             <I className="h-4 w-4" /> {l}{k === "responses" ? ` (${form.submissions_count || 0})` : ""}
           </button>
         ))}
