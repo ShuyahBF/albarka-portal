@@ -1,0 +1,252 @@
+/*
+  Lot 124 — « Configurateur de coûts » des missions de suivi sur le terrain (compte administrateur du portail UNIQUEMENT).
+  Rubriques d'une ligne : catégorie, intitulé, quantité, prix de revient, coût.  Coût = Prix de revient × (1 + marge / 100).
+  Deux tableaux (investissement initial, coûts récurrents par mois) et le coût global ; tout se recalcule à l'écran dès
+  qu'on change la marge ou une ligne, puis « Enregistrer » garde le chiffrage. Impression : page HTML du serveur
+  (version interne avec prix de revient et marge, ou version client sans eux).
+  API : /admin/configurateur-couts (backend/albarka_configurateur.py). Calculs : lib/configurateurCouts.js.
+*/
+import React, { useEffect, useMemo, useState } from "react";
+import { Calculator, Pencil, Percent, Plus, Printer, RotateCcw, Save, Trash2, Hash, Tag, FileText, Coins, CalendarClock } from "lucide-react";
+import { toast } from "sonner";
+import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { apiClient, extractError } from "@/lib/api";
+import { PERIODICITES, calculer, categories, cout, fr, nombre } from "@/lib/configurateurCouts";
+
+const LIGNE_VIDE = { categorie: "", intitule: "", quantite: "1", prix_revient: "", periodicite: "unique" };
+const champ = "w-full rounded-md border border-slate-300 bg-white pl-9 pr-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-600 focus:border-emerald-600";
+
+/** Un champ de la fenêtre : libellé AU-DESSUS, pictogramme dans le champ, astérisque si obligatoire, aide dessous (règle 16). */
+function Champ({ libelle, icone: Icone, obligatoire, aide, children }) {
+  return (
+    <label className="block">
+      <span className="text-xs font-semibold text-slate-700">{libelle}{obligatoire && <span className="text-red-600"> *</span>}</span>
+      <span className="relative mt-1 block">
+        <Icone className="pointer-events-none absolute left-2.5 top-2.5 h-4 w-4 text-emerald-700" aria-hidden="true" />
+        {children}
+      </span>
+      {aide && <span className="mt-1 block text-xs text-muted-foreground">{aide}</span>}
+    </label>
+  );
+}
+
+export default function ConfigurateurCouts() {
+  const [config, setConfig] = useState(null);          // chiffrage en cours de saisie
+  const [modifie, setModifie] = useState(false);       // « Modifié, non enregistré » (règle 15)
+  const [erreur, setErreur] = useState("");
+  const [occupe, setOccupe] = useState(false);
+  const [saisie, setSaisie] = useState(null);          // ligne ouverte dans la fenêtre (création ou modification)
+
+  // Lecture du chiffrage enregistré (le serveur crée le chiffrage de départ à la première ouverture)
+  useEffect(() => {
+    apiClient.get("/admin/configurateur-couts").then(({ data }) => setConfig(data.configuration)).catch((e) => setErreur(extractError(e, "Accès refusé")));
+  }, []);
+
+  // Tout est recalculé à l'écran à chaque changement (marge, mois, lignes)
+  const calcul = useMemo(() => calculer(config), [config]);
+  const suggestions = useMemo(() => categories(config?.lignes), [config]);
+
+  const changer = (cle, valeur) => { setConfig((c) => ({ ...c, [cle]: valeur })); setModifie(true); };
+
+  // Enregistrement : les nombres saisis en texte sont convertis, puis le serveur renvoie le chiffrage tel qu'il l'a gardé
+  const enregistrer = async () => {
+    setOccupe(true);
+    const attente = toast.loading("Enregistrement du chiffrage en cours…");
+    try {
+      const { data } = await apiClient.put("/admin/configurateur-couts", {
+        titre: config.titre, hypotheses: config.hypotheses || "", marge: nombre(config.marge), mois: Math.max(1, Math.round(nombre(config.mois))),
+        lignes: config.lignes.map((l) => ({ ...l, quantite: nombre(l.quantite), prix_revient: nombre(l.prix_revient) })),
+      });
+      setConfig(data.configuration); setModifie(false);
+      toast.success("Chiffrage enregistré", { id: attente });
+    } catch (e) { toast.error(extractError(e, "Enregistrement impossible"), { id: attente }); } finally { setOccupe(false); }
+  };
+
+  const reinitialiser = async () => {
+    if (!window.confirm("Revenir au chiffrage de départ ? Les lignes et la marge saisies seront remplacées.")) return;
+    setOccupe(true);
+    const attente = toast.loading("Retour au chiffrage de départ en cours…");
+    try {
+      const { data } = await apiClient.post("/admin/configurateur-couts/reinitialiser");
+      setConfig(data.configuration); setModifie(false);
+      toast.success("Chiffrage de départ rétabli", { id: attente });
+    } catch (e) { toast.error(extractError(e, "Opération impossible"), { id: attente }); } finally { setOccupe(false); }
+  };
+
+  // Impression : la page HTML vient du serveur (donc du chiffrage ENREGISTRÉ) et s'ouvre dans un nouvel onglet
+  const imprimer = async (version) => {
+    const attente = toast.loading("Préparation de la page à imprimer en cours…");
+    try {
+      const { data } = await apiClient.get("/admin/configurateur-couts/page", { params: { version }, responseType: "blob" });
+      window.open(URL.createObjectURL(new Blob([data], { type: "text/html" })), "_blank");
+      toast.success("Page ouverte : bouton « Imprimer » en haut de la page", { id: attente });
+    } catch (e) { toast.error(extractError(e, "Page indisponible"), { id: attente }); }
+  };
+
+  // Fenêtre unique pour créer ET modifier une ligne
+  const validerLigne = () => {
+    const l = { ...saisie, categorie: saisie.categorie.trim(), intitule: saisie.intitule.trim() };
+    if (!l.categorie || !l.intitule) { toast.error("La catégorie et l'intitulé sont obligatoires"); return; }
+    if (nombre(l.quantite) < 0 || nombre(l.prix_revient) < 0) { toast.error("La quantité et le prix de revient ne peuvent pas être négatifs"); return; }
+    setConfig((c) => ({ ...c, lignes: l.id ? c.lignes.map((x) => (x.id === l.id ? l : x)) : [...c.lignes, { ...l, id: `n${Date.now()}` }] }));
+    setModifie(true); setSaisie(null);
+  };
+  const supprimer = (l) => {
+    if (!window.confirm(`Supprimer la ligne « ${l.intitule} » ?`)) return;
+    setConfig((c) => ({ ...c, lignes: c.lignes.filter((x) => x.id !== l.id) })); setModifie(true);
+  };
+
+  if (erreur) return <div className="p-6 text-sm text-red-700">{erreur}</div>;
+  if (!config) return <div className="p-6 text-sm text-muted-foreground">Chargement…</div>;
+
+  return (
+    <div className="space-y-5" data-testid="configurateur-couts">
+      {/* En-tête : titre et actions */}
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h1 className="text-2xl font-semibold flex items-center gap-2"><Calculator className="w-6 h-6 text-[#0F6B4A]" /> Configurateur de coûts</h1>
+          <p className="text-sm text-muted-foreground mt-1 max-w-3xl">{config.titre}. Coût = Prix de revient × (1 + marge / 100) ; total d'une ligne = quantité × coût. Montants en FCFA.</p>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          {modifie && <span className="text-xs font-semibold text-orange-700" data-testid="configurateur-modifie">Modifié, non enregistré</span>}
+          <Button size="sm" className="bg-[#0F6B4A] hover:bg-[#0A4E36] text-white" onClick={() => setSaisie({ ...LIGNE_VIDE })}><Plus className="w-4 h-4 mr-1" /> Nouvelle ligne</Button>
+          <Button size="sm" variant="outline" disabled={!modifie || occupe} onClick={enregistrer} data-testid="configurateur-enregistrer"><Save className="w-4 h-4 mr-1" /> Enregistrer</Button>
+          <Button size="sm" variant="outline" disabled={modifie} title={modifie ? "Enregistrez d'abord : la page imprime le chiffrage enregistré" : "Avec le prix de revient et la marge"} onClick={() => imprimer("interne")}><Printer className="w-4 h-4 mr-1" /> Imprimer</Button>
+          <Button size="sm" variant="outline" disabled={modifie} title={modifie ? "Enregistrez d'abord : la page imprime le chiffrage enregistré" : "Sans le prix de revient ni la marge"} onClick={() => imprimer("client")}><Printer className="w-4 h-4 mr-1" /> Imprimer la version client</Button>
+          <Button size="sm" variant="ghost" disabled={occupe} onClick={reinitialiser}><RotateCcw className="w-4 h-4 mr-1" /> Chiffrage de départ</Button>
+        </div>
+      </div>
+
+      {/* Paramètres du chiffrage */}
+      <div className="albarka-card p-4 grid gap-4 md:grid-cols-4 border-l-4 border-l-emerald-600">
+        <Champ libelle="Marge (%)" icone={Percent} obligatoire aide="Appliquée à toutes les lignes">
+          <input className={`${champ} text-right tabular-nums`} inputMode="decimal" value={config.marge} onChange={(e) => changer("marge", e.target.value)} data-testid="configurateur-marge" />
+        </Champ>
+        <Champ libelle="Durée (mois)" icone={CalendarClock} obligatoire aide="Pour le coût global">
+          <input className={`${champ} text-right tabular-nums`} inputMode="numeric" value={config.mois} onChange={(e) => changer("mois", e.target.value)} />
+        </Champ>
+        <div className="md:col-span-2">
+          <Champ libelle="Hypothèses" icone={FileText} aide="Rappelées en tête de la page imprimée">
+            <input className={champ} value={config.hypotheses || ""} maxLength={300} onChange={(e) => changer("hypotheses", e.target.value)} />
+          </Champ>
+        </div>
+      </div>
+
+      {/* Un tableau par section : investissement initial, puis coûts récurrents par mois */}
+      {calcul.sections.map((s) => (
+        <div key={s.periodicite} className="space-y-2">
+          <h2 className="text-lg font-semibold text-emerald-900">{s.titre}</h2>
+          <div className="albarka-card overflow-x-auto">
+            <table className="w-full text-sm tableau" data-testid={`configurateur-tableau-${s.periodicite}`}>
+              <thead>
+                <tr className="text-left border-b bg-emerald-50 text-emerald-900">
+                  <th className="p-3">Catégorie</th>
+                  <th className="p-3">Intitulé</th>
+                  <th className="p-3 text-right">Quantité</th>
+                  <th className="p-3 text-right text-sky-800">Prix de revient</th>
+                  <th className="p-3 text-right text-emerald-800">Coût</th>
+                  <th className="p-3 text-right">Total</th>
+                  <th className="p-3 text-right">Actions</th>
+                </tr>
+              </thead>
+              <tbody>
+                {s.lignes.map((l) => (
+                  <tr key={l.id} className="border-b last:border-0">
+                    <td className="p-3 text-slate-700">{l.categorie}</td>
+                    <td className="p-3 font-medium">{l.intitule}</td>
+                    <td className="p-3 text-right tabular-nums">{fr(l.quantite)}</td>
+                    <td className="p-3 text-right tabular-nums text-sky-800">{fr(l.prix_revient)}</td>
+                    <td className="p-3 text-right tabular-nums text-emerald-800">{fr(l.cout)}</td>
+                    <td className="p-3 text-right tabular-nums font-semibold">{fr(l.total)}</td>
+                    <td className="p-3 text-right whitespace-nowrap">
+                      <button type="button" className="p-1.5 rounded hover:bg-slate-100 text-sky-700" title="Modifier la ligne" aria-label={`Modifier ${l.intitule}`} onClick={() => setSaisie({ ...l, quantite: String(l.quantite), prix_revient: String(l.prix_revient) })}><Pencil className="w-4 h-4" /></button>
+                      <button type="button" className="p-1.5 rounded hover:bg-red-50 text-red-700" title="Supprimer la ligne" aria-label={`Supprimer ${l.intitule}`} onClick={() => supprimer(l)}><Trash2 className="w-4 h-4" /></button>
+                    </td>
+                  </tr>
+                ))}
+                {s.lignes.length === 0 && <tr><td colSpan={7} className="p-4 text-center text-muted-foreground">Aucune ligne dans cette section.</td></tr>}
+              </tbody>
+              <tfoot>
+                <tr className="bg-orange-50 font-semibold">
+                  <td className="p-3" colSpan={5}>Total — {s.titre.toLowerCase()}</td>
+                  <td className="p-3 text-right tabular-nums" data-testid={`configurateur-total-${s.periodicite}`}>{fr(s.total)}</td>
+                  <td className="p-3" />
+                </tr>
+              </tfoot>
+            </table>
+          </div>
+        </div>
+      ))}
+
+      {/* Coût global */}
+      <div className="space-y-2">
+        <h2 className="text-lg font-semibold text-emerald-900">Coût global</h2>
+        <div className="albarka-card overflow-x-auto">
+          <table className="w-full text-sm tableau" data-testid="configurateur-global">
+            <tbody>
+              <tr className="border-b"><td className="p-3">Investissement initial</td><td className="p-3 text-right tabular-nums">{fr(calcul.global.initial)}</td></tr>
+              <tr className="border-b"><td className="p-3">Récurrent sur {calcul.mois} mois ({fr(calcul.global.mensuel)} par mois)</td><td className="p-3 text-right tabular-nums">{fr(calcul.global.recurrent)}</td></tr>
+              <tr className="border-b text-sky-800"><td className="p-3">Total au prix de revient (interne)</td><td className="p-3 text-right tabular-nums">{fr(calcul.global.total_revient)}</td></tr>
+              <tr className="border-b text-sky-800"><td className="p-3">Marge dégagée (interne)</td><td className="p-3 text-right tabular-nums">{fr(calcul.global.total - calcul.global.total_revient)}</td></tr>
+            </tbody>
+            <tfoot>
+              <tr className="bg-orange-50 font-semibold"><td className="p-3">Coût global sur {calcul.mois} mois</td><td className="p-3 text-right tabular-nums" data-testid="configurateur-total-global">{fr(calcul.global.total)}</td></tr>
+            </tfoot>
+          </table>
+        </div>
+      </div>
+
+      {/* Fenêtre unique : créer ou modifier une ligne */}
+      <Dialog open={!!saisie} onOpenChange={(ouvert) => !ouvert && setSaisie(null)}>
+        <DialogContent className="max-w-xl p-0 overflow-hidden">
+          {saisie && (
+            <>
+              <DialogHeader className="bg-emerald-50 px-5 py-4 border-b">
+                <DialogTitle className="flex items-center gap-3 text-emerald-900">
+                  <span className="inline-flex h-9 w-9 items-center justify-center rounded-full bg-[#0F6B4A] text-white"><Calculator className="h-5 w-5" /></span>
+                  {saisie.id ? "Modifier la ligne" : "Nouvelle ligne"}
+                </DialogTitle>
+              </DialogHeader>
+              <div className="px-5 py-4 space-y-4">
+                <div className="grid gap-4 md:grid-cols-2 border-l-4 border-l-emerald-600 pl-3">
+                  <Champ libelle="Catégorie" icone={Tag} obligatoire aide="Choisir une catégorie existante ou en saisir une nouvelle">
+                    <input className={champ} list="configurateur-categories" value={saisie.categorie} maxLength={60} placeholder="Hébergement" onChange={(e) => setSaisie({ ...saisie, categorie: e.target.value })} data-testid="ligne-categorie" />
+                    <datalist id="configurateur-categories">{suggestions.map((c) => <option key={c} value={c} />)}</datalist>
+                  </Champ>
+                  <Champ libelle="Périodicité" icone={CalendarClock} obligatoire>
+                    <select className={champ} value={saisie.periodicite} onChange={(e) => setSaisie({ ...saisie, periodicite: e.target.value })}>
+                      {PERIODICITES.map((p) => <option key={p.code} value={p.code}>{p.libelle}</option>)}
+                    </select>
+                  </Champ>
+                  <div className="md:col-span-2">
+                    <Champ libelle="Intitulé" icone={FileText} obligatoire>
+                      <input className={champ} value={saisie.intitule} maxLength={160} placeholder="Render (serveur)" onChange={(e) => setSaisie({ ...saisie, intitule: e.target.value })} data-testid="ligne-intitule" />
+                    </Champ>
+                  </div>
+                </div>
+                <div className="grid gap-4 md:grid-cols-3 border-l-4 border-l-sky-600 pl-3">
+                  <Champ libelle="Quantité" icone={Hash} obligatoire>
+                    <input className={`${champ} text-right tabular-nums`} inputMode="decimal" value={saisie.quantite} placeholder="1" onChange={(e) => setSaisie({ ...saisie, quantite: e.target.value })} />
+                  </Champ>
+                  <Champ libelle="Prix de revient" icone={Coins} obligatoire aide="Unitaire, en FCFA">
+                    <input className={`${champ} text-right tabular-nums`} inputMode="decimal" value={saisie.prix_revient} placeholder="18000" onChange={(e) => setSaisie({ ...saisie, prix_revient: e.target.value })} data-testid="ligne-prix" />
+                  </Champ>
+                  <div>
+                    <span className="text-xs font-semibold text-slate-700">Coût (marge {fr(config.marge)} %)</span>
+                    <p className="mt-1 rounded-md bg-emerald-50 px-3 py-2 text-right text-sm font-semibold tabular-nums text-emerald-900" data-testid="ligne-cout">{fr(cout(saisie.prix_revient, config.marge))}</p>
+                    <span className="mt-1 block text-xs text-muted-foreground">Total : {fr(Math.round(nombre(saisie.quantite) * cout(saisie.prix_revient, config.marge)))}</span>
+                  </div>
+                </div>
+              </div>
+              <div className="flex items-center justify-end gap-2 border-t bg-slate-50 px-5 py-3">
+                <Button variant="outline" size="sm" onClick={() => setSaisie(null)}>Annuler</Button>
+                <Button size="sm" className="bg-[#0F6B4A] hover:bg-[#0A4E36] text-white" onClick={validerLigne} data-testid="ligne-valider">Valider</Button>
+              </div>
+            </>
+          )}
+        </DialogContent>
+      </Dialog>
+    </div>
+  );
+}

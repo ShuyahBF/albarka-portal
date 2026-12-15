@@ -145,6 +145,8 @@ api_router.include_router(myaccount_router)
 api_router.include_router(taches_router)
 api_router.include_router(infos_connexion_router)   # lot 117 : paiements et réponses SAWALI montrés au DG à sa connexion
 api_router.include_router(niveau_realisation_router)
+from albarka_configurateur import router as configurateur_router  # noqa: E402  (lot 124 : configurateur de coûts des missions de terrain)
+api_router.include_router(configurateur_router)
 api_router.include_router(demandes_sawali_router)   # lot 91 : demandes à SAWALI (numéro, statut, commentaire)
 api_router.include_router(services_web_router)   # lot 90 : services web (super-admin configure, DG rappelé)
 api_router.include_router(payments_router)
