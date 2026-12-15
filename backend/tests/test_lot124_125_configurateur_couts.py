@@ -353,3 +353,22 @@ def test_lot132_copie_d_un_scenario_vers_un_autre(env):
     assert env.post(f"{BASE}/copier?source=2&cible=2", headers=ADMIN).status_code == 400
     assert env.post(f"{BASE}/copier?source=1&cible=4", headers=ADMIN).status_code == 422
     assert env.post(f"{BASE}/copier?source=1&cible=2", headers={"X-User": "dg"}).status_code == 403
+
+
+def test_lot133_graphique_des_trois_scenarios_pour_le_super_admin_et_le_dg(env):
+    """L'onglet « Graphiques » reçoit, par scénario, coût initial, récurrent par mois et coût global ; le DG reçoit la
+    même chose, sans prix de revient ni marge ; les autres rôles sont refusés."""
+    deux = env.get(f"{BASE}?scenario=2", headers=ADMIN).json()
+    env.put(f"{BASE}?scenario=2", headers=ADMIN, json=_corps(deux["configuration"], agents=6, marge=10, nom="Montée en charge"))
+    attendu = env.get(f"{BASE}?scenario=2", headers=ADMIN).json()["calcul"]
+    r = env.get(f"{BASE}/graphique", headers={"X-User": "dg"})
+    assert r.status_code == 200 and r.json() == env.get(f"{BASE}/graphique", headers=ADMIN).json()
+    un, d, trois = r.json()["scenarios"]
+    assert un == {"numero": 1, "nom": "Scénario 1", "mois": 12, "initial": 2_900_000, "mensuel": 144_700,
+                  "recurrent": 1_736_400, "total": 4_636_400} and trois["total"] == 4_636_400
+    assert d["nom"] == "Montée en charge" and d["total"] == attendu["global"]["total"] == d["initial"] + d["mensuel"] * d["mois"]
+    assert "revient" not in r.text and "marge" not in r.text
+    # Les réglages enregistrés par le DG se retrouvent au relevé suivant (actualisation de l'onglet)
+    env.put(f"{BASE}/hypotheses?scenario=3", headers={"X-User": "dg"}, json={"mois": 24, "agents": 3, "clients": 60, "pieces": 3000})
+    assert env.get(f"{BASE}/graphique", headers=ADMIN).json()["scenarios"][2]["total"] == 2_900_000 + 144_700 * 24
+    assert env.get(f"{BASE}/graphique", headers={"X-User": "sup"}).status_code == 403
