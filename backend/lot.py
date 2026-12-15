@@ -7,5 +7,5 @@
 # Effet voulu : ce fichier étant dans le dossier backend, sa modification force
 # Render à redéployer le serveur, ce qui incrémente aussi le numéro de version
 # (1.N, compteur de déploiements, voir version_deploiement.py).
-LOT = "131"
-LOT_LIBELLE = "Configurateur de coûts : le super admin gère les catégories (créer, renommer, supprimer), communes aux trois scénarios."
+LOT = "132"
+LOT_LIBELLE = "Configurateur de coûts : le super admin copie un scénario vers un autre (1 vers 2, 2 vers 3…)."

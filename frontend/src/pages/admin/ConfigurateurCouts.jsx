@@ -8,7 +8,7 @@
   API : /admin/configurateur-couts (backend/albarka_configurateur.py). Calculs : lib/configurateurCouts.js.
 */
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { Calculator, Pencil, Percent, Plus, Printer, RotateCcw, Save, Trash2, Hash, Tag, FileText, Coins, CalendarClock, Users, Building2, Files, Tags, Check, X } from "lucide-react";
+import { Calculator, Pencil, Percent, Plus, Printer, RotateCcw, Save, Trash2, Hash, Tag, FileText, Coins, CalendarClock, Users, Building2, Files, Tags, Check, X, Copy } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -162,6 +162,19 @@ export default function ConfigurateurCouts({ parametrage = false }) {
     } catch (e) { toast.error(extractError(e, "Opération impossible"), { id: attente }); } finally { setOccupe(false); }
   };
 
+  // Lot 132 — copie du scénario OUVERT (tel qu'enregistré) vers un autre : la destination est remplacée mais garde son nom
+  const copierVers = async (cible) => {
+    const nomDe = (n) => (onglets.find((o) => o.numero === n) || {}).nom || `Scénario ${n}`;
+    if (!window.confirm(`Copier « ${nomDe(scenario)} » vers « ${nomDe(cible)} » ? La marge, les hypothèses et les lignes de « ${nomDe(cible)} » seront remplacées ; son nom est conservé.`)) return;
+    setOccupe(true);
+    const attente = toast.loading("Copie du scénario en cours…");
+    try {
+      const { data } = await apiClient.post("/admin/configurateur-couts/copier", null, { params: { source: scenario, cible } });
+      setOnglets(data.scenarios || []); setCats(data.categories || []);
+      toast.success(`« ${nomDe(scenario)} » copié vers « ${nomDe(cible)} »`, { id: attente });
+    } catch (e) { toast.error(extractError(e, "Copie impossible"), { id: attente }); } finally { setOccupe(false); }
+  };
+
   // Impression : la page HTML vient du serveur (donc du chiffrage ENREGISTRÉ) et s'ouvre dans un nouvel onglet
   const imprimer = async (version) => {
     const attente = toast.loading("Préparation de la page à imprimer en cours…");
@@ -207,6 +220,16 @@ export default function ConfigurateurCouts({ parametrage = false }) {
           <Button size="sm" variant="outline" disabled={modifie} title={modifie ? "Enregistrez d'abord : la page imprime le chiffrage enregistré" : "Avec le prix de revient et la marge"} onClick={() => imprimer("interne")}><Printer className="w-4 h-4 mr-1" /> Imprimer</Button>
           </>)}
           <Button size="sm" variant="outline" disabled={modifie} title={modifie ? "Enregistrez d'abord : la page imprime le chiffrage enregistré" : (complet ? "Sans le prix de revient ni la marge" : "Ouvrir la page à imprimer")} onClick={() => imprimer(complet ? "client" : "total")}><Printer className="w-4 h-4 mr-1" /> {complet ? "Imprimer la version client" : "Imprimer"}</Button>
+          {/* Lot 132 — liste « Copier vers… » : les autres scénarios (1 vers 2, 1 vers 3, 2 vers 1…) */}
+          {complet && onglets.length > 1 && (
+          <label className="inline-flex items-center gap-1 rounded-md border border-slate-300 bg-white px-2 h-9 text-sm" title={modifie ? "Enregistrez d'abord : la copie reprend le scénario enregistré" : "Copier ce scénario vers un autre"}>
+            <Copy className="w-4 h-4 text-slate-600" />
+            <select className="bg-transparent text-sm focus:outline-none disabled:opacity-50" value="" disabled={modifie || occupe} onChange={(e) => { if (e.target.value) copierVers(Number(e.target.value)); }} aria-label="Copier ce scénario vers" data-testid="configurateur-copier">
+              <option value="">Copier vers…</option>
+              {onglets.filter((o) => o.numero !== scenario).map((o) => <option key={o.numero} value={o.numero}>{o.nom}</option>)}
+            </select>
+          </label>
+          )}
           {complet && (
           <Button size="sm" variant="ghost" disabled={occupe} onClick={reinitialiser}><RotateCcw className="w-4 h-4 mr-1" /> Chiffrage de départ</Button>
           )}
