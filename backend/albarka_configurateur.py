@@ -52,6 +52,7 @@ paramètres à une ligne) ; les montants ne sont JAMAIS stockés, ils sont recal
 from __future__ import annotations
 
 import html
+import json
 import uuid
 from datetime import datetime, timezone
 from decimal import ROUND_HALF_UP, Decimal
@@ -609,3 +610,138 @@ async def page(version: str = "interne", scenario: int = NumeroScenario,
         "X-Content-Type-Options": "nosniff", "Cache-Control": "private, no-store",
         "Content-Security-Policy": "sandbox allow-scripts allow-modals; default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'",
     })
+
+
+# ───────────────────────── Lot 136 — export et import (fichier commun ALBARKA / SAWALI) ─────────────────────────
+# Le fichier exporté est un JSON lisible par les DEUX plateformes : catégories, puis les 3 scénarios avec leurs
+# éléments (catégorie, intitulé, quantité, prix de revient, périodicité, base de comptage), marge, durée et hypothèses.
+# Il porte les prix de revient et la marge : il est donc réservé au compte qui a la saisie (jamais le DG).
+
+FORMAT_FICHIER = "configurateur-couts"
+VERSION_FICHIER = 1
+
+
+class LigneImport(BaseModel):
+    """Un élément du fichier importé (mêmes bornes que la saisie à l'écran)."""
+    categorie: str = Field(min_length=1, max_length=60)
+    intitule: str = Field(min_length=1, max_length=160)
+    quantite: float = Field(default=1, ge=0, le=1_000_000)
+    prix_revient: float = Field(default=0, ge=0, le=10_000_000_000)
+    periodicite: str = "unique"
+    base: str = "fixe"
+
+
+class ScenarioImport(BaseModel):
+    """Un scénario du fichier : son numéro (1 à 3) dit dans quel scénario ses éléments sont importés."""
+    numero: int = Field(ge=1, le=SCENARIOS_MAX)
+    nom: str = Field(default="", max_length=40)
+    marge: Optional[float] = Field(default=None, ge=0, le=1000)
+    mois: Optional[int] = Field(default=None, ge=1, le=120)
+    agents: Optional[int] = Field(default=None, ge=1, le=AGENTS_MAX)
+    clients: Optional[int] = Field(default=None, ge=0, le=1_000_000)
+    pieces: Optional[int] = Field(default=None, ge=0, le=PIECES_MAX)
+    lignes: List[LigneImport] = Field(default_factory=list, max_length=LIGNES_MAX)
+
+
+class FichierImport(BaseModel):
+    """Le fichier complet, tel que produit par « Exporter » sur ALBARKA ou sur SAWALI."""
+    format: str = ""
+    version: int = 1
+    origine: str = Field(default="", max_length=40)
+    categories: List[str] = Field(default_factory=list, max_length=LIGNES_MAX)
+    scenarios: List[ScenarioImport] = Field(default_factory=list, max_length=SCENARIOS_MAX)
+
+
+def fichier_export(origine: str, scenarios: List[Dict[str, Any]], categories: List[str]) -> Dict[str, Any]:
+    """Contenu du fichier exporté : rien d'autre que les catégories, les éléments et leurs coûts (aucun identifiant
+    interne, aucun nom de compte), pour qu'il se relise tel quel sur l'autre plateforme."""
+    return {"format": FORMAT_FICHIER, "version": VERSION_FICHIER, "origine": origine,
+            "exporte_le": datetime.now(timezone.utc).isoformat(), "categories": categories,
+            "scenarios": [{"numero": n, "nom": s.get("nom") or f"Scénario {n}", "marge": s.get("marge") or 0,
+                           "mois": s.get("mois") or 12, "agents": s.get("agents"), "clients": s.get("clients"), "pieces": s.get("pieces"),
+                           "lignes": [{"categorie": x.get("categorie") or "", "intitule": x.get("intitule") or "",
+                                       "quantite": x.get("quantite") or 0, "prix_revient": x.get("prix_revient") or 0,
+                                       "periodicite": x.get("periodicite") or "unique", "base": x.get("base") or "fixe"}
+                                      for x in s.get("lignes") or []]}
+                          for n, s in enumerate(scenarios, start=1)]}
+
+
+def fusionner_import(cible: Dict[str, Any], source: ScenarioImport) -> Dict[str, int]:
+    """Fusionne dans le scénario `cible` (modifié sur place) les éléments du scénario importé.
+    Règle du propriétaire : un élément dont l'INTITULÉ existe déjà dans le scénario est CONSERVÉ tel quel (aucun de ses
+    champs n'est touché, il n'est pas doublé) ; les autres éléments sont ajoutés avec tous leurs champs.
+    Marge, durée et hypothèses du scénario sont conservées, sauf s'il était vide : il reprend alors celles du fichier."""
+    lignes = cible.setdefault("lignes", [])
+    etait_vide = not lignes
+    connus = {_cle(x.get("intitule")) for x in lignes}
+    bilan = {"ajoutees": 0, "conservees": 0}
+    for ligne in source.lignes:
+        if ligne.periodicite not in PERIODICITES:
+            raise HTTPException(status_code=422, detail=f"« {ligne.intitule} » : périodicité attendue unique ou mensuel")
+        if ligne.base not in BASES:
+            raise HTTPException(status_code=422, detail=f"« {ligne.intitule} » : quantité comptée fixe, agent, client ou pieces")
+        cle = _cle(ligne.intitule)
+        if cle in connus:                                   # intitulé déjà présent : la ligne en place est gardée
+            bilan["conservees"] += 1
+            continue
+        connus.add(cle)
+        lignes.append(_ligne(ligne.categorie.strip(), ligne.intitule.strip(), ligne.quantite, ligne.prix_revient, ligne.periodicite, ligne.base))
+        bilan["ajoutees"] += 1
+    if len(lignes) > LIGNES_MAX:
+        raise HTTPException(status_code=422, detail=f"Scénario {source.numero} : plus de {LIGNES_MAX} lignes après l'import")
+    if etait_vide:                                          # scénario vide : il reprend les réglages du fichier
+        for champ in ("marge", "mois", "agents", "clients", "pieces"):
+            if getattr(source, champ) is not None:
+                cible[champ] = getattr(source, champ)
+        cible["hypotheses"] = texte_hypotheses(cible.get("agents"), cible.get("clients"), cible.get("pieces"))
+    return bilan
+
+
+def controler_fichier(fichier: FichierImport) -> None:
+    """Refuse un fichier qui n'est pas un export du configurateur, ou qui nomme deux fois le même scénario."""
+    if fichier.format != FORMAT_FICHIER or fichier.version != VERSION_FICHIER:
+        raise HTTPException(status_code=422, detail="Ce fichier n'est pas un export du configurateur de coûts")
+    numeros = [s.numero for s in fichier.scenarios]
+    if len(numeros) != len(set(numeros)):
+        raise HTTPException(status_code=422, detail="Le fichier contient deux fois le même scénario")
+
+
+@router.get("/export")
+async def exporter(user: dict = Depends(require_admin_portail)):
+    """Fichier d'export : catégories, éléments et coûts des 3 scénarios (une seule lecture des scénarios)."""
+    scenarios = await lire_tout()
+    categories = [c["nom"] for c in await lire_categories(scenarios)]
+    return Response(content=json.dumps(fichier_export("ALBARKA", scenarios, categories), ensure_ascii=False, indent=2),
+                    media_type="application/json; charset=utf-8",
+                    headers={"Content-Disposition": 'attachment; filename="configurateur-couts-albarka.json"',
+                             "Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff"})
+
+
+@router.post("/import")
+async def importer(fichier: FichierImport, scenario: int = NumeroScenario, user: dict = Depends(require_admin_portail)):
+    """Importe un fichier exporté d'ALBARKA ou de SAWALI : scénario 1 du fichier vers le scénario 1, etc.
+    Un intitulé déjà présent est conservé tel quel ; les éléments nouveaux et les catégories nouvelles sont ajoutés."""
+    controler_fichier(fichier)
+    scenarios = await lire_tout()
+    # Catégories connues AVANT l'import (comparaison sans majuscules ni espaces), pour compter les nouvelles
+    connues = {_cle(c["nom"]) for c in await lire_categories(scenarios)}
+    bilan = {"ajoutees": 0, "conservees": 0, "categories": 0}
+    for source in fichier.scenarios:
+        resultat = fusionner_import(scenarios[source.numero - 1], source)
+        bilan["ajoutees"] += resultat["ajoutees"]
+        bilan["conservees"] += resultat["conservees"]
+    nouvelles: List[str] = []
+    for nom in fichier.categories:
+        nom = str(nom).strip()[:60]
+        if nom and _cle(nom) not in connues:
+            connues.add(_cle(nom))
+            nouvelles.append(nom)
+    bilan["categories"] = len(nouvelles)
+    # Une seule écriture : les 3 scénarios fusionnés et les catégories ajoutées
+    maj: Dict[str, Any] = {"$set": {"scenarios": scenarios}}
+    if nouvelles:
+        maj["$addToSet"] = {"categories": {"$each": nouvelles}}
+    await db.configurateur_couts.update_one({"id": IDENTIFIANT}, maj)
+    config = scenarios[scenario - 1]
+    return {**_vue(config), "categories": await lire_categories(scenarios), "scenario": scenario,
+            "scenarios": _onglets(scenarios), "import": bilan}
