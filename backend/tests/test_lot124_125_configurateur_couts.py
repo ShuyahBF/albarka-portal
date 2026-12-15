@@ -183,7 +183,7 @@ def test_le_dg_consulte_sans_prix_de_revient_ni_marge(env):
 
 def test_premiere_lecture_puis_enregistrement_et_retour_au_depart(env):
     depart = env.get(BASE, headers=ADMIN).json()
-    assert depart["calcul"]["global"]["total"] == 4_636_400 and "Hébergement" in depart["categories"]
+    assert depart["calcul"]["global"]["total"] == 4_636_400 and "Hébergement" in [c["nom"] for c in depart["categories"]]
 
     # Le propriétaire règle la marge, change un prix d'hébergement et ajoute une ligne
     config = depart["configuration"]
@@ -284,3 +284,43 @@ def test_lot130_le_dg_enregistre_duree_et_hypotheses_d_un_scenario(env):
     assert env.put(f"{BASE}/hypotheses", headers=DG, json={"mois": 12, "agents": 0, "clients": 60, "pieces": 3000}).status_code == 422
     for qui in ("sup", "direction", "client"):
         assert env.put(f"{BASE}/hypotheses", headers={"X-User": qui}, json={"mois": 12, "agents": 3, "clients": 60, "pieces": 3000}).status_code == 403
+
+
+# ───────────────────────── Lot 131 : catégories gérées par le super admin ─────────────────────────
+
+def test_lot131_le_super_admin_gere_les_categories(env):
+    CAT = f"{BASE}/categories"
+    depart = env.get(BASE, headers=ADMIN).json()
+    noms = [c["nom"] for c in depart["categories"]]
+    assert noms == ["Connexion", "Hébergement", "Intelligence artificielle", "Matériel de terrain", "Messagerie", "Mise en service"]
+    assert next(c for c in depart["categories"] if c["nom"] == "Hébergement")["lignes"] == 9          # 3 lignes × 3 scénarios
+    # Créer : proposée aussitôt, sans ligne ; doublon refusé (même sans la même casse)
+    r = env.post(CAT, headers=ADMIN, json={"nom": "  Déplacements "})
+    assert r.status_code == 200 and {"nom": "Déplacements", "lignes": 0} in r.json()["categories"]
+    assert env.post(CAT, headers=ADMIN, json={"nom": "déplacements"}).status_code == 409
+    assert env.post(CAT, headers=ADMIN, json={"nom": "hébergement"}).status_code == 409
+    # Renommer : les lignes des 3 scénarios suivent ; nom déjà pris ou catégorie inconnue refusés
+    r = env.put(CAT, headers=ADMIN, json={"ancien": "Hébergement", "nom": "Infrastructure"})
+    assert r.status_code == 200 and {"nom": "Infrastructure", "lignes": 9} in r.json()["categories"]
+    for n in (1, 2, 3):
+        lignes = env.get(f"{BASE}?scenario={n}", headers=ADMIN).json()["configuration"]["lignes"]
+        assert sum(x["categorie"] == "Infrastructure" for x in lignes) == 3 and not any(x["categorie"] == "Hébergement" for x in lignes)
+    assert env.put(CAT, headers=ADMIN, json={"ancien": "Infrastructure", "nom": "Connexion"}).status_code == 409
+    assert env.put(CAT, headers=ADMIN, json={"ancien": "Inconnue", "nom": "X"}).status_code == 404
+    # Supprimer : refusé tant qu'une ligne la porte ; accepté pour une catégorie libre
+    assert env.delete(f"{CAT}?nom=Infrastructure", headers=ADMIN).status_code == 409
+    r = env.delete(f"{CAT}?nom=Déplacements", headers=ADMIN)
+    assert r.status_code == 200 and "Déplacements" not in [c["nom"] for c in r.json()["categories"]]
+    assert env.delete(f"{CAT}?nom=Déplacements", headers=ADMIN).status_code == 404
+    # La liste survit à l'enregistrement d'un scénario et à sa remise au départ
+    env.post(CAT, headers=ADMIN, json={"nom": "Assurance"})
+    env.post(f"{BASE}/reinitialiser?scenario=2", headers=ADMIN)
+    apres = [c["nom"] for c in env.get(f"{BASE}?scenario=2", headers=ADMIN).json()["categories"]]
+    assert "Assurance" in apres and "Infrastructure" in apres and "Hébergement" in apres     # scénario 2 revenu aux lignes de départ
+    # Réservé au super admin : le DG ne gère pas les catégories et ne reçoit pas la liste
+    for qui in ("dg", "sup", "direction", "client"):
+        e = {"X-User": qui}
+        assert env.post(CAT, headers=e, json={"nom": "X"}).status_code == 403
+        assert env.put(CAT, headers=e, json={"ancien": "Connexion", "nom": "X"}).status_code == 403
+        assert env.delete(f"{CAT}?nom=Assurance", headers=e).status_code == 403
+    assert "categories" not in env.get(BASE, headers={"X-User": "dg"}).json() or env.get(BASE, headers={"X-User": "dg"}).json()["categories"] == []
