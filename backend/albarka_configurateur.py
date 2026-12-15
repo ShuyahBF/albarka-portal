@@ -39,6 +39,13 @@ RÉGLAGES DU DG ENREGISTRÉS (lot 130, demande du propriétaire du 15/12/2026 : 
   PUT /api/admin/configurateur-couts/hypotheses?scenario=   durée, agents, clients, pièces du scénario — DG et super admin.
   Seules ces 4 valeurs sont écrites ; lignes, marge et prix restent au super admin (Paramètres).
 
+CATÉGORIES (lot 131, demande du propriétaire du 15/12/2026 : « permettre au super-admin de gérer les catégories ») :
+  une seule liste, commune aux 3 scénarios = catégories enregistrées (`categories`) + celles déjà portées par une ligne.
+  POST   /api/admin/configurateur-couts/categories          créer            {nom}
+  PUT    /api/admin/configurateur-couts/categories          renommer         {ancien, nom} (les lignes des 3 scénarios suivent)
+  DELETE /api/admin/configurateur-couts/categories?nom=     supprimer        (refusé tant qu'une ligne la porte)
+  Super admin uniquement.
+
 Pour un développeur WinDev : un seul enregistrement dans la collection `configurateur_couts` (comme un fichier de
 paramètres à une ligne) ; les montants ne sont JAMAIS stockés, ils sont recalculés à chaque lecture.
 """
@@ -316,7 +323,8 @@ async def lire_tout() -> List[Dict[str, Any]]:
     base = doc or configuration_par_defaut()
     mettre_a_niveau(base)
     scenarios = [_scenario(base, n) for n in range(1, SCENARIOS_MAX + 1)]
-    await db.configurateur_couts.replace_one({"id": IDENTIFIANT}, {"id": IDENTIFIANT, "scenarios": scenarios}, upsert=True)
+    await db.configurateur_couts.replace_one({"id": IDENTIFIANT}, {"id": IDENTIFIANT, "scenarios": scenarios,
+                                                                    "categories": (doc or {}).get("categories") or []}, upsert=True)
     return scenarios
 
 
@@ -349,10 +357,40 @@ def simuler(config: Dict[str, Any], agents: Optional[int], pieces: Optional[int]
 
 
 def _vue(config: Dict[str, Any]) -> Dict[str, Any]:
-    """Ce que la page reçoit : la configuration, ses montants calculés, et les catégories déjà saisies (suggestions)."""
-    categories = sorted({str(x.get("categorie") or "").strip() for x in config.get("lignes") or [] if str(x.get("categorie") or "").strip()},
-                        key=str.lower)
-    return {"acces": "complet", "configuration": config, "calcul": calculer(config), "categories": categories}
+    """Ce que la page reçoit : la configuration et ses montants calculés (les catégories sont ajoutées par la route)."""
+    return {"acces": "complet", "configuration": config, "calcul": calculer(config)}
+
+
+# ───────────────────────── Catégories (lot 131) ─────────────────────────
+
+def _cle(nom: Any) -> str:
+    """Clé de comparaison d'une catégorie : sans espaces autour, sans tenir compte des majuscules."""
+    return str(nom or "").strip().lower()
+
+
+def liste_categories(enregistrees: List[str], scenarios: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+    """Liste gérée par le super admin : catégories enregistrées + celles portées par une ligne (jamais de doublon),
+    triée, avec le nombre de lignes qui portent chacune dans les 3 scénarios (une catégorie utilisée ne se supprime pas)."""
+    noms: Dict[str, str] = {}
+    usage: Dict[str, int] = {}
+    for nom in enregistrees or []:
+        if _cle(nom):
+            noms.setdefault(_cle(nom), str(nom).strip())
+    for config in scenarios:
+        for ligne in config.get("lignes") or []:
+            cle = _cle(ligne.get("categorie"))
+            if cle:
+                noms.setdefault(cle, str(ligne.get("categorie")).strip())
+                usage[cle] = usage.get(cle, 0) + 1
+    return [{"nom": noms[c], "lignes": usage.get(c, 0)} for c in sorted(noms)]
+
+
+async def lire_categories(scenarios: Optional[List[Dict[str, Any]]] = None) -> List[Dict[str, Any]]:
+    """Catégories du configurateur (les scénarios déjà lus peuvent être passés pour éviter une seconde lecture)."""
+    if scenarios is None:
+        scenarios = await lire_tout()
+    doc = await db.configurateur_couts.find_one({"id": IDENTIFIANT}, {"_id": 0, "categories": 1})
+    return liste_categories((doc or {}).get("categories") or [], scenarios)
 
 
 def _vue_consultation(config: Dict[str, Any]) -> Dict[str, Any]:
@@ -408,8 +446,9 @@ async def obtenir(vue: str = "", scenario: int = NumeroScenario,
     scenarios = await lire_tout()
     config = scenarios[scenario - 1]
     complet = niveau_acces(user) == "complet" and vue != "consultation"
-    reponse = _vue(config) if complet else _vue_consultation(simuler(config, agents, pieces, mois, clients))
-    return {**reponse, "scenario": scenario, "scenarios": _onglets(scenarios)}
+    if not complet:
+        return {**_vue_consultation(simuler(config, agents, pieces, mois, clients)), "scenario": scenario, "scenarios": _onglets(scenarios)}
+    return {**_vue(config), "categories": await lire_categories(scenarios), "scenario": scenario, "scenarios": _onglets(scenarios)}
 
 
 @router.put("")
@@ -427,7 +466,7 @@ async def enregistrer(payload: ConfigurationCorps, scenario: int = NumeroScenari
               "mois": payload.mois, "lignes": lignes, "modifie_le": datetime.now(timezone.utc).isoformat(),
               "modifie_par": user.get("email") or user.get("id")}
     scenarios = await ecrire(scenario, config)             # ce scénario seulement
-    return {**_vue(config), "scenario": scenario, "scenarios": _onglets(scenarios)}
+    return {**_vue(config), "categories": await lire_categories(scenarios), "scenario": scenario, "scenarios": _onglets(scenarios)}
 
 
 class HypothesesCorps(BaseModel):
@@ -459,7 +498,59 @@ async def reinitialiser(scenario: int = NumeroScenario, user: dict = Depends(req
     """Remet CE scénario au chiffrage de départ (ses lignes et sa marge sont remplacées ; les deux autres ne bougent pas)."""
     config = _scenario(configuration_par_defaut(), scenario)
     scenarios = await ecrire(scenario, config)
-    return {**_vue(config), "scenario": scenario, "scenarios": _onglets(scenarios)}
+    return {**_vue(config), "categories": await lire_categories(scenarios), "scenario": scenario, "scenarios": _onglets(scenarios)}
+
+
+class CategorieCorps(BaseModel):
+    nom: str = Field(min_length=1, max_length=60)
+    ancien: Optional[str] = Field(default=None, max_length=60)      # renommage : nom actuel
+
+
+@router.post("/categories")
+async def creer_categorie(payload: CategorieCorps, user: dict = Depends(require_admin_portail)):
+    """Ajoute une catégorie à la liste (elle sera proposée dans la fenêtre d'une ligne)."""
+    nom = payload.nom.strip()
+    actuelles = await lire_categories()
+    if not nom or any(_cle(c["nom"]) == _cle(nom) for c in actuelles):
+        raise HTTPException(status_code=409 if nom else 422, detail="Cette catégorie existe déjà" if nom else "Nom obligatoire")
+    await db.configurateur_couts.update_one({"id": IDENTIFIANT}, {"$addToSet": {"categories": nom}})
+    return {"categories": await lire_categories()}
+
+
+@router.put("/categories")
+async def renommer_categorie(payload: CategorieCorps, user: dict = Depends(require_admin_portail)):
+    """Renomme une catégorie : la liste ET toutes les lignes qui la portent, dans les 3 scénarios."""
+    nom, ancien = payload.nom.strip(), (payload.ancien or "").strip()
+    scenarios = await lire_tout()
+    actuelles = await lire_categories(scenarios)
+    if not nom or not any(_cle(c["nom"]) == _cle(ancien) for c in actuelles):
+        raise HTTPException(status_code=404 if nom else 422, detail="Catégorie introuvable" if nom else "Nom obligatoire")
+    if _cle(nom) != _cle(ancien) and any(_cle(c["nom"]) == _cle(nom) for c in actuelles):
+        raise HTTPException(status_code=409, detail="Une autre catégorie porte déjà ce nom")
+    for config in scenarios:
+        for ligne in config.get("lignes") or []:
+            if _cle(ligne.get("categorie")) == _cle(ancien):
+                ligne["categorie"] = nom
+    doc = await db.configurateur_couts.find_one({"id": IDENTIFIANT}, {"_id": 0, "categories": 1})
+    enregistrees = [c for c in (doc or {}).get("categories") or [] if _cle(c) != _cle(ancien)] + [nom]
+    # Une seule écriture : la liste et les lignes des 3 scénarios changent ensemble
+    await db.configurateur_couts.update_one({"id": IDENTIFIANT}, {"$set": {"scenarios": scenarios, "categories": enregistrees}})
+    return {"categories": liste_categories(enregistrees, scenarios)}
+
+
+@router.delete("/categories")
+async def supprimer_categorie(nom: str = Query(min_length=1, max_length=60), user: dict = Depends(require_admin_portail)):
+    """Retire une catégorie de la liste. Refusé tant qu'une ligne la porte (dans l'un des 3 scénarios)."""
+    scenarios = await lire_tout()
+    trouvee = next((c for c in await lire_categories(scenarios) if _cle(c["nom"]) == _cle(nom)), None)
+    if not trouvee:
+        raise HTTPException(status_code=404, detail="Catégorie introuvable")
+    if trouvee["lignes"]:
+        raise HTTPException(status_code=409, detail=f"Catégorie utilisée par {trouvee['lignes']} ligne(s) : changez d'abord leur catégorie")
+    doc = await db.configurateur_couts.find_one({"id": IDENTIFIANT}, {"_id": 0, "categories": 1})
+    enregistrees = [c for c in (doc or {}).get("categories") or [] if _cle(c) != _cle(nom)]
+    await db.configurateur_couts.update_one({"id": IDENTIFIANT}, {"$set": {"categories": enregistrees}})
+    return {"categories": liste_categories(enregistrees, scenarios)}
 
 
 @router.get("/page")

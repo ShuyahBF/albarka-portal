@@ -8,7 +8,9 @@ import { act } from "react-dom/test-utils";
 // Serveur, toasts et composants d'interface remplacés par des doublures simples
 const mockGet = jest.fn();
 const mockPut = jest.fn();
-jest.mock("@/lib/api", () => ({ apiClient: { get: (...a) => mockGet(...a), put: (...a) => mockPut(...a), post: jest.fn() }, extractError: (e, f) => f || "erreur" }), { virtual: true });
+const mockPost = jest.fn();
+const mockDelete = jest.fn();
+jest.mock("@/lib/api", () => ({ apiClient: { get: (...a) => mockGet(...a), put: (...a) => mockPut(...a), post: (...a) => mockPost(...a), delete: (...a) => mockDelete(...a) }, extractError: (e, f) => f || "erreur" }), { virtual: true });
 jest.mock("sonner", () => ({ toast: { success: jest.fn(), error: jest.fn(), loading: jest.fn(() => "t") } }), { virtual: true });
 jest.mock("@/components/ui/button", () => ({ Button: ({ children, ...p }) => <button {...p}>{children}</button> }), { virtual: true });
 jest.mock("@/components/ui/dialog", () => {
@@ -35,7 +37,7 @@ const saisir = (champ, valeur) => act(() => {
 });
 
 test("les lignes s'affichent avec leurs totaux, et la marge recalcule le coût", async () => {
-  mockGet.mockResolvedValue({ data: { configuration: CONFIG, scenario: 1, scenarios: ONGLETS } });
+  mockGet.mockResolvedValue({ data: { configuration: CONFIG, scenario: 1, scenarios: ONGLETS, categories: [{ nom: "Assurance", lignes: 0 }, { nom: "Hébergement", lignes: 3 }, { nom: "Matériel de terrain", lignes: 3 }] } });
   const conteneur = document.createElement("div"); document.body.appendChild(conteneur);
   const racine = createRoot(conteneur);
   await act(async () => { racine.render(<ConfigurateurCouts parametrage />); });
@@ -51,6 +53,24 @@ test("les lignes s'affichent avec leurs totaux, et la marge recalcule le coût",
   expect(texte()).toContain("375 000");
   expect(texte()).toContain("1 125 000");
   expect(texte()).toContain("Modifié, non enregistré");
+  // Lot 131 : fenêtre « Catégories » — liste, ajout, renommage (les lignes affichées suivent), suppression réservée aux libres
+  await act(async () => { conteneur.querySelector('[data-testid="configurateur-categories-bouton"]').click(); });
+  const lignesCats = () => [...conteneur.querySelectorAll('[data-testid="categories-tableau"] tbody tr')];
+  expect(lignesCats().map((tr) => tr.querySelector("td").textContent)).toEqual(["Assurance", "Hébergement", "Matériel de terrain"]);
+  expect(conteneur.querySelector('[aria-label="Supprimer Hébergement"]').disabled).toBe(true);     // utilisée par des lignes
+  expect(conteneur.querySelector('[aria-label="Supprimer Assurance"]').disabled).toBe(false);
+  mockPost.mockResolvedValue({ data: { categories: [{ nom: "Assurance", lignes: 0 }, { nom: "Déplacements", lignes: 0 }, { nom: "Hébergement", lignes: 3 }, { nom: "Matériel de terrain", lignes: 3 }] } });
+  await saisir(conteneur.querySelector('[data-testid="categorie-nouvelle"]'), "Déplacements");
+  await act(async () => { conteneur.querySelector('[data-testid="categorie-ajouter"]').click(); });
+  expect(mockPost).toHaveBeenCalledWith("/admin/configurateur-couts/categories", { nom: "Déplacements" });
+  expect(lignesCats().length).toBe(4);
+  mockPut.mockResolvedValue({ data: { categories: [{ nom: "Assurance", lignes: 0 }, { nom: "Déplacements", lignes: 0 }, { nom: "Infrastructure", lignes: 3 }, { nom: "Matériel de terrain", lignes: 3 }] } });
+  await act(async () => { conteneur.querySelector('[aria-label="Renommer Hébergement"]').click(); });
+  await saisir(conteneur.querySelector('[data-testid="categorie-renommage"]'), "Infrastructure");
+  await act(async () => { conteneur.querySelector('[aria-label="Valider le nouveau nom"]').click(); });
+  expect(mockPut).toHaveBeenCalledWith("/admin/configurateur-couts/categories", { ancien: "Hébergement", nom: "Infrastructure" });
+  expect(conteneur.querySelector('[data-testid="configurateur-tableau-mensuel"]').textContent).toContain("Infrastructure");
+  expect(conteneur.querySelector('[data-testid="configurateur-tableau-mensuel"]').textContent).not.toContain("Hébergement");
   act(() => racine.unmount());
 });
 

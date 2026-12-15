@@ -8,7 +8,7 @@
   API : /admin/configurateur-couts (backend/albarka_configurateur.py). Calculs : lib/configurateurCouts.js.
 */
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { Calculator, Pencil, Percent, Plus, Printer, RotateCcw, Save, Trash2, Hash, Tag, FileText, Coins, CalendarClock, Users, Building2, Files } from "lucide-react";
+import { Calculator, Pencil, Percent, Plus, Printer, RotateCcw, Save, Trash2, Hash, Tag, FileText, Coins, CalendarClock, Users, Building2, Files, Tags, Check, X } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -49,7 +49,7 @@ export default function ConfigurateurCouts({ parametrage = false }) {
 
   // Lecture du chiffrage enregistré du scénario ouvert (le serveur crée les chiffrages de départ à la première ouverture)
   useEffect(() => {
-    apiClient.get("/admin/configurateur-couts", { params: parametrage ? { scenario } : { vue: "consultation", scenario } }).then(({ data }) => { setAcces(data.acces || "complet"); setCalculServeur(data.calcul); setConfig(data.configuration); setOnglets(data.scenarios || []); setModifie(false); depart.current = { mois: data.configuration.mois, agents: data.configuration.agents, clients: data.configuration.clients, pieces: data.configuration.pieces }; }).catch((e) => setErreur(extractError(e, "Accès refusé")));
+    apiClient.get("/admin/configurateur-couts", { params: parametrage ? { scenario } : { vue: "consultation", scenario } }).then(({ data }) => { setAcces(data.acces || "complet"); setCalculServeur(data.calcul); setConfig(data.configuration); setOnglets(data.scenarios || []); setCats(data.categories || []); setModifie(false); depart.current = { mois: data.configuration.mois, agents: data.configuration.agents, clients: data.configuration.clients, pieces: data.configuration.pieces }; }).catch((e) => setErreur(extractError(e, "Accès refusé")));
   }, [parametrage, scenario]);
 
   // Changer d'onglet : en saisie, on prévient si des changements ne sont pas enregistrés (ils seraient perdus)
@@ -63,7 +63,41 @@ export default function ConfigurateurCouts({ parametrage = false }) {
   // En consultation (DG), la page n'a pas le prix de revient : elle affiche les montants calculés par le serveur
   const complet = acces === "complet";
   const calcul = useMemo(() => (complet ? calculer(config) : calculServeur), [config, complet, calculServeur]);
-  const suggestions = useMemo(() => categories(config?.lignes), [config]);
+
+  // Lot 131 — CATÉGORIES gérées par le super admin (liste commune aux 3 scénarios) : créer, renommer, supprimer.
+  const [cats, setCats] = useState([]);                // [{ nom, lignes }] : lignes = nombre de lignes enregistrées qui la portent
+  const [gestionCats, setGestionCats] = useState(false);   // fenêtre « Catégories » ouverte
+  const [nouvelleCat, setNouvelleCat] = useState("");
+  const [renommage, setRenommage] = useState(null);    // { ancien, nom } : catégorie en cours de renommage
+  // Liste proposée dans la fenêtre d'une ligne : catégories gérées + celles des lignes pas encore enregistrées
+  const suggestions = useMemo(() => [...new Set([...cats.map((c) => c.nom), ...categories(config?.lignes)])]
+    .sort((a, b) => a.localeCompare(b, "fr", { sensitivity: "base" })), [cats, config]);
+  const actionCategorie = async (appel, enCours, fait) => {
+    setOccupe(true);
+    const attente = toast.loading(enCours);
+    try { const { data } = await appel(); setCats(data.categories || []); toast.success(fait, { id: attente }); return true; }
+    catch (e) { toast.error(extractError(e, "Opération impossible"), { id: attente }); return false; }
+    finally { setOccupe(false); }
+  };
+  const creerCategorie = async () => {
+    const nom = nouvelleCat.trim();
+    if (!nom) { toast.error("Saisissez le nom de la catégorie"); return; }
+    if (await actionCategorie(() => apiClient.post("/admin/configurateur-couts/categories", { nom }), "Ajout de la catégorie en cours…", "Catégorie ajoutée")) setNouvelleCat("");
+  };
+  const renommerCategorie = async () => {
+    const { ancien } = renommage; const nom = renommage.nom.trim();
+    if (!nom) { toast.error("Saisissez le nouveau nom"); return; }
+    if (nom === ancien) { setRenommage(null); return; }
+    if (await actionCategorie(() => apiClient.put("/admin/configurateur-couts/categories", { ancien, nom }), "Renommage de la catégorie en cours…", "Catégorie renommée dans les 3 scénarios")) {
+      // Les lignes affichées suivent aussi (le serveur a déjà renommé celles des 3 scénarios enregistrés)
+      setConfig((c) => ({ ...c, lignes: c.lignes.map((l) => (String(l.categorie).trim().toLowerCase() === ancien.trim().toLowerCase() ? { ...l, categorie: nom } : l)) }));
+      setRenommage(null);
+    }
+  };
+  const supprimerCategorie = async (c) => {
+    if (!window.confirm(`Supprimer la catégorie « ${c.nom} » ?`)) return;
+    await actionCategorie(() => apiClient.delete("/admin/configurateur-couts/categories", { params: { nom: c.nom } }), "Suppression de la catégorie en cours…", "Catégorie supprimée");
+  };
 
   const changer = (cle, valeur) => { setConfig((c) => ({ ...c, [cle]: valeur })); setModifie(true); };
 
@@ -112,7 +146,7 @@ export default function ConfigurateurCouts({ parametrage = false }) {
         titre: config.titre, nom: (config.nom || "").trim(), agents: Math.max(1, Math.round(nombre(config.agents))), clients: Math.max(0, Math.round(nombre(config.clients))), pieces: Math.max(0, Math.round(nombre(config.pieces))), marge: nombre(config.marge), mois: Math.max(1, Math.round(nombre(config.mois))),
         lignes: config.lignes.map((l) => ({ ...l, quantite: nombre(l.quantite), prix_revient: nombre(l.prix_revient) })),
       }, { params: { scenario } });
-      setConfig(data.configuration); setOnglets(data.scenarios || []); setModifie(false);
+      setConfig(data.configuration); setOnglets(data.scenarios || []); setCats(data.categories || []); setModifie(false);
       toast.success("Chiffrage enregistré", { id: attente });
     } catch (e) { toast.error(extractError(e, "Enregistrement impossible"), { id: attente }); } finally { setOccupe(false); }
   };
@@ -123,7 +157,7 @@ export default function ConfigurateurCouts({ parametrage = false }) {
     const attente = toast.loading("Retour au chiffrage de départ en cours…");
     try {
       const { data } = await apiClient.post("/admin/configurateur-couts/reinitialiser", null, { params: { scenario } });
-      setConfig(data.configuration); setOnglets(data.scenarios || []); setModifie(false);
+      setConfig(data.configuration); setOnglets(data.scenarios || []); setCats(data.categories || []); setModifie(false);
       toast.success("Chiffrage de départ rétabli", { id: attente });
     } catch (e) { toast.error(extractError(e, "Opération impossible"), { id: attente }); } finally { setOccupe(false); }
   };
@@ -168,6 +202,7 @@ export default function ConfigurateurCouts({ parametrage = false }) {
           {/* Saisie et version interne : super admin seulement (lot 125) */}
           {complet && (<>
           <Button size="sm" className="bg-[#0F6B4A] hover:bg-[#0A4E36] text-white" onClick={() => setSaisie({ ...LIGNE_VIDE })}><Plus className="w-4 h-4 mr-1" /> Nouvelle ligne</Button>
+          <Button size="sm" variant="outline" onClick={() => setGestionCats(true)} title="Créer, renommer ou supprimer les catégories" data-testid="configurateur-categories-bouton"><Tags className="w-4 h-4 mr-1" /> Catégories</Button>
           <Button size="sm" variant="outline" disabled={!modifie || occupe} onClick={enregistrer} data-testid="configurateur-enregistrer"><Save className="w-4 h-4 mr-1" /> Enregistrer</Button>
           <Button size="sm" variant="outline" disabled={modifie} title={modifie ? "Enregistrez d'abord : la page imprime le chiffrage enregistré" : "Avec le prix de revient et la marge"} onClick={() => imprimer("interne")}><Printer className="w-4 h-4 mr-1" /> Imprimer</Button>
           </>)}
@@ -325,9 +360,11 @@ export default function ConfigurateurCouts({ parametrage = false }) {
               </DialogHeader>
               <div className="px-5 py-4 space-y-4">
                 <div className="grid gap-4 md:grid-cols-2 border-l-4 border-l-emerald-600 pl-3">
-                  <Champ libelle="Catégorie" icone={Tag} obligatoire aide="Choisir une catégorie existante ou en saisir une nouvelle">
-                    <input className={champ} list="configurateur-categories" value={saisie.categorie} maxLength={60} placeholder="Hébergement" onChange={(e) => setSaisie({ ...saisie, categorie: e.target.value })} data-testid="ligne-categorie" />
-                    <datalist id="configurateur-categories">{suggestions.map((c) => <option key={c} value={c} />)}</datalist>
+                  <Champ libelle="Catégorie" icone={Tag} obligatoire aide="Liste gérée par le bouton « Catégories »">
+                    <select className={champ} value={saisie.categorie} onChange={(e) => setSaisie({ ...saisie, categorie: e.target.value })} data-testid="ligne-categorie">
+                      <option value="">— Choisir une catégorie —</option>
+                      {[...new Set([...suggestions, ...(saisie.categorie ? [saisie.categorie] : [])])].map((c) => <option key={c} value={c}>{c}</option>)}
+                    </select>
                   </Champ>
                   <Champ libelle="Périodicité" icone={CalendarClock} obligatoire>
                     <select className={champ} value={saisie.periodicite} onChange={(e) => setSaisie({ ...saisie, periodicite: e.target.value })}>
@@ -367,6 +404,61 @@ export default function ConfigurateurCouts({ parametrage = false }) {
               </div>
             </>
           )}
+        </DialogContent>
+      </Dialog>
+
+      {/* Lot 131 — fenêtre « Catégories » (super admin) : une liste commune aux 3 scénarios */}
+      <Dialog open={gestionCats} onOpenChange={(ouvert) => { if (!ouvert) { setGestionCats(false); setRenommage(null); } }}>
+        <DialogContent className="max-w-lg p-0 overflow-hidden">
+          <DialogHeader className="bg-emerald-50 px-5 py-4 border-b">
+            <DialogTitle className="flex items-center gap-3 text-emerald-900">
+              <span className="inline-flex h-9 w-9 items-center justify-center rounded-full bg-[#0F6B4A] text-white"><Tags className="h-5 w-5" /></span>
+              Catégories du configurateur
+            </DialogTitle>
+          </DialogHeader>
+          <div className="px-5 py-4 space-y-4">
+            <div className="border-l-4 border-l-emerald-600 pl-3">
+              <Champ libelle="Nouvelle catégorie" icone={Tag} aide="Commune aux 3 scénarios ; proposée dans la fenêtre d'une ligne">
+                <input className={champ} value={nouvelleCat} maxLength={60} placeholder="Déplacements" onChange={(e) => setNouvelleCat(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") creerCategorie(); }} data-testid="categorie-nouvelle" />
+              </Champ>
+              <div className="mt-2 flex justify-end">
+                <Button size="sm" className="bg-[#0F6B4A] hover:bg-[#0A4E36] text-white" disabled={occupe || !nouvelleCat.trim()} onClick={creerCategorie} data-testid="categorie-ajouter"><Plus className="w-4 h-4 mr-1" /> Ajouter</Button>
+              </div>
+            </div>
+            <div className="max-h-80 overflow-y-auto rounded-md border">
+              <table className="w-full text-sm tableau" data-testid="categories-tableau">
+                <thead>
+                  <tr className="text-left border-b bg-emerald-50 text-emerald-900"><th className="p-2.5">Catégorie</th><th className="p-2.5 text-right">Lignes</th><th className="p-2.5 text-right">Actions</th></tr>
+                </thead>
+                <tbody>
+                  {cats.map((c) => (
+                    <tr key={c.nom} className="border-b last:border-0">
+                      <td className="p-2.5">
+                        {renommage?.ancien === c.nom
+                          ? <input autoFocus className="w-full rounded-md border border-slate-300 px-2 py-1 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-600" value={renommage.nom} maxLength={60} onChange={(e) => setRenommage({ ...renommage, nom: e.target.value })} onKeyDown={(e) => { if (e.key === "Enter") renommerCategorie(); if (e.key === "Escape") setRenommage(null); }} data-testid="categorie-renommage" />
+                          : <span className="font-medium">{c.nom}</span>}
+                      </td>
+                      <td className="p-2.5 text-right tabular-nums text-slate-600">{fr(c.lignes)}</td>
+                      <td className="p-2.5 text-right whitespace-nowrap">
+                        {renommage?.ancien === c.nom ? (<>
+                          <button type="button" className="p-1.5 rounded hover:bg-emerald-50 text-emerald-700" title="Valider le nouveau nom" aria-label="Valider le nouveau nom" disabled={occupe} onClick={renommerCategorie}><Check className="w-4 h-4" /></button>
+                          <button type="button" className="p-1.5 rounded hover:bg-slate-100 text-slate-600" title="Annuler" aria-label="Annuler le renommage" onClick={() => setRenommage(null)}><X className="w-4 h-4" /></button>
+                        </>) : (<>
+                          <button type="button" className="p-1.5 rounded hover:bg-slate-100 text-sky-700" title="Renommer (les lignes des 3 scénarios suivent)" aria-label={`Renommer ${c.nom}`} onClick={() => setRenommage({ ancien: c.nom, nom: c.nom })}><Pencil className="w-4 h-4" /></button>
+                          <button type="button" className="p-1.5 rounded hover:bg-red-50 text-red-700 disabled:opacity-30 disabled:hover:bg-transparent" disabled={occupe || c.lignes > 0} title={c.lignes > 0 ? "Utilisée par des lignes : changez d'abord leur catégorie" : "Supprimer la catégorie"} aria-label={`Supprimer ${c.nom}`} onClick={() => supprimerCategorie(c)}><Trash2 className="w-4 h-4" /></button>
+                        </>)}
+                      </td>
+                    </tr>
+                  ))}
+                  {cats.length === 0 && <tr><td colSpan={3} className="p-4 text-center text-muted-foreground">Aucune catégorie.</td></tr>}
+                </tbody>
+              </table>
+            </div>
+            <p className="text-xs text-muted-foreground">« Lignes » compte les lignes enregistrées des 3 scénarios. Une catégorie utilisée ne peut pas être supprimée.</p>
+          </div>
+          <div className="flex items-center justify-end gap-2 border-t bg-slate-50 px-5 py-3">
+            <Button variant="outline" size="sm" onClick={() => { setGestionCats(false); setRenommage(null); }}>Fermer</Button>
+          </div>
         </DialogContent>
       </Dialog>
     </div>
