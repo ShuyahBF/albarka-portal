@@ -8,11 +8,12 @@
   API : /admin/configurateur-couts (backend/albarka_configurateur.py). Calculs : lib/configurateurCouts.js.
 */
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { Calculator, Pencil, Percent, Plus, Printer, RotateCcw, Save, Trash2, Hash, Tag, FileText, Coins, CalendarClock, Users, Building2, Files, Tags, Check, X, Copy } from "lucide-react";
+import { Calculator, Pencil, Percent, Plus, Printer, RotateCcw, Save, Trash2, Hash, Tag, FileText, Coins, CalendarClock, Users, Building2, Files, Tags, Check, X, Copy, BarChart3 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { apiClient, extractError } from "@/lib/api";
+import ConfigurateurGraphiques from "./ConfigurateurGraphiques";
 import { BASES, PERIODICITES, facteur, calculer, categories, cout, fr, nombre } from "@/lib/configurateurCouts";
 
 const LIGNE_VIDE = { categorie: "", intitule: "", quantite: "1", prix_revient: "", periodicite: "unique", base: "fixe" };
@@ -46,16 +47,22 @@ export default function ConfigurateurCouts({ parametrage = false }) {
   // Lot 129 — trois scénarios en onglets, chacun avec son chiffrage et ses coûts
   const [scenario, setScenario] = useState(1);         // onglet ouvert (1 à 3)
   const [onglets, setOnglets] = useState([]);          // [{ numero, nom }] donnés par le serveur
+  // Lot 133 — 4e onglet « Graphiques » ; `apercus` = coûts affichés de chaque scénario ouvert, pour que le graphe suive
+  // tout de suite un réglage pas encore enregistré ; `charge` = scénario auquel appartient le chiffrage affiché
+  const [graphiques, setGraphiques] = useState(false);
+  const [apercus, setApercus] = useState({});
+  const charge = useRef(0);
 
   // Lecture du chiffrage enregistré du scénario ouvert (le serveur crée les chiffrages de départ à la première ouverture)
   useEffect(() => {
-    apiClient.get("/admin/configurateur-couts", { params: parametrage ? { scenario } : { vue: "consultation", scenario } }).then(({ data }) => { setAcces(data.acces || "complet"); setCalculServeur(data.calcul); setConfig(data.configuration); setOnglets(data.scenarios || []); setCats(data.categories || []); setModifie(false); depart.current = { mois: data.configuration.mois, agents: data.configuration.agents, clients: data.configuration.clients, pieces: data.configuration.pieces }; }).catch((e) => setErreur(extractError(e, "Accès refusé")));
+    apiClient.get("/admin/configurateur-couts", { params: parametrage ? { scenario } : { vue: "consultation", scenario } }).then(({ data }) => { charge.current = scenario; setAcces(data.acces || "complet"); setCalculServeur(data.calcul); setConfig(data.configuration); setOnglets(data.scenarios || []); setCats(data.categories || []); setModifie(false); depart.current = { mois: data.configuration.mois, agents: data.configuration.agents, clients: data.configuration.clients, pieces: data.configuration.pieces }; }).catch((e) => setErreur(extractError(e, "Accès refusé")));
   }, [parametrage, scenario]);
 
   // Changer d'onglet : en saisie, on prévient si des changements ne sont pas enregistrés (ils seraient perdus)
   const ouvrirScenario = (numero) => {
-    if (numero === scenario) return;
+    if (numero === scenario) { setGraphiques(false); return; }
     if (modifie && !window.confirm("Des changements ne sont pas enregistrés. Changer de scénario sans les enregistrer ?")) return;
+    setGraphiques(false);
     setScenario(numero);
   };
 
@@ -137,6 +144,16 @@ export default function ConfigurateurCouts({ parametrage = false }) {
   };
   const essayer = (cle, valeur) => setEssai((v) => ({ ...(v || depart.current), [cle]: valeur }));
 
+  // Lot 133 — à chaque recalcul, l'aperçu du scénario OUVERT est noté ; le graphe ne s'en sert que pour un scénario
+  // modifié et pas encore enregistré (sinon il prend les coûts enregistrés, relevés sur le serveur)
+  useEffect(() => {
+    if (!calcul || !config || charge.current !== scenario) return;
+    setApercus((tous) => ({ ...tous, [scenario]: { nom: config.nom, mois: calcul.mois, initial: calcul.global.initial, mensuel: calcul.global.mensuel } }));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [calcul, scenario]);
+  const apercusEnCours = useMemo(() => Object.fromEntries(Object.entries(apercus).filter(([n]) => (parametrage ? modifie && Number(n) === scenario : !!essais[n]))),
+    [apercus, parametrage, modifie, scenario, essais]);
+
   // Enregistrement : les nombres saisis en texte sont convertis, puis le serveur renvoie le chiffrage tel qu'il l'a gardé
   const enregistrer = async () => {
     setOccupe(true);
@@ -210,7 +227,7 @@ export default function ConfigurateurCouts({ parametrage = false }) {
           {/* Lot 128 : cette mention (titre du chiffrage, formule) n'est affichée qu'au super admin, dans Paramètres */}
           {complet && <p className="text-sm text-muted-foreground mt-1 max-w-3xl">{config.titre}. Coût = Prix de revient × (1 + marge / 100) ; total d'une ligne = quantité × coût. Montants en FCFA.</p>}
         </div>
-        <div className="flex flex-wrap items-center gap-2">
+        <div className={graphiques ? "hidden" : "flex flex-wrap items-center gap-2"}>
           {modifie && <span className="text-xs font-semibold text-orange-700" data-testid="configurateur-modifie">Modifié, non enregistré</span>}
           {/* Saisie et version interne : super admin seulement (lot 125) */}
           {complet && (<>
@@ -237,17 +254,24 @@ export default function ConfigurateurCouts({ parametrage = false }) {
       </div>
 
       {/* Lot 129 — onglets des scénarios (3 au plus) : chacun a sa configuration et ses coûts */}
-      {onglets.length > 1 && (
+      {onglets.length > 0 && (
         <div className="flex flex-wrap gap-1 border-b border-slate-200" role="tablist" aria-label="Scénarios" data-testid="configurateur-scenarios">
           {onglets.map((o) => (
-            <button key={o.numero} type="button" role="tab" aria-selected={o.numero === scenario} onClick={() => ouvrirScenario(o.numero)} data-testid={`scenario-${o.numero}`}
-              className={`-mb-px rounded-t-md border px-4 py-2 text-sm font-semibold ${o.numero === scenario ? "border-slate-200 border-b-white bg-white text-[#0F6B4A]" : "border-transparent text-slate-600 hover:bg-slate-50 hover:text-slate-900"}`}>
+            <button key={o.numero} type="button" role="tab" aria-selected={!graphiques && o.numero === scenario} onClick={() => ouvrirScenario(o.numero)} data-testid={`scenario-${o.numero}`}
+              className={`-mb-px rounded-t-md border px-4 py-2 text-sm font-semibold ${!graphiques && o.numero === scenario ? "border-slate-200 border-b-white bg-white text-[#0F6B4A]" : "border-transparent text-slate-600 hover:bg-slate-50 hover:text-slate-900"}`}>
               {o.nom}{o.numero !== scenario && essais[o.numero] ? " •" : ""}
             </button>
           ))}
+          {/* Lot 133 — 4e onglet : graphiques des coûts des scénarios (super admin et DG) */}
+          <button type="button" role="tab" aria-selected={graphiques} onClick={() => setGraphiques(true)} data-testid="onglet-graphiques"
+            className={`-mb-px inline-flex items-center gap-1.5 rounded-t-md border px-4 py-2 text-sm font-semibold ${graphiques ? "border-slate-200 border-b-white bg-white text-[#0F6B4A]" : "border-transparent text-slate-600 hover:bg-slate-50 hover:text-slate-900"}`}>
+            <BarChart3 className="h-4 w-4" /> Graphiques
+          </button>
         </div>
       )}
 
+      {graphiques && <ConfigurateurGraphiques apercus={apercusEnCours} />}
+      <div className={graphiques ? "hidden" : "space-y-5"}>
       {/* Paramètres du chiffrage (lot 128) — super admin dans Paramètres : tout le bloc, enregistré.
           Consultation (DG, ou super admin depuis le portail) : durée, agents et pièces seulement, en simulation. */}
       {complet ? (
@@ -368,6 +392,8 @@ export default function ConfigurateurCouts({ parametrage = false }) {
             </tfoot>
           </table>
         </div>
+      </div>
+
       </div>
 
       {/* Fenêtre unique : créer ou modifier une ligne */}

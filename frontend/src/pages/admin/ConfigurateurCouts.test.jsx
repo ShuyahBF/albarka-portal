@@ -109,7 +109,7 @@ test("lots 125 et 126 — le DG consulte : prix total de chaque ligne, ni prix d
   expect(texte).not.toContain("Nouvelle ligne");
   expect(conteneur.querySelector('[aria-label^="Modifier"]')).toBeNull();
   // Il reste l'impression et les trois onglets de scénario (lot 129)
-  expect([...conteneur.querySelectorAll("button")].map((b) => b.textContent.trim())).toEqual(["Imprimer", "Scénario 1", "Montée en charge", "Scénario 3"]);
+  expect([...conteneur.querySelectorAll("button")].map((b) => b.textContent.trim())).toEqual(["Imprimer", "Scénario 1", "Montée en charge", "Scénario 3", "Graphiques"]);
   // Lot 128 : la mention sous le titre (titre du chiffrage, formule) n'est pas affichée en consultation
   expect(texte).not.toContain("Essai");
   expect(texte).not.toContain("Montants en FCFA");
@@ -147,5 +147,35 @@ test("lots 125 et 126 — le DG consulte : prix total de chaque ligne, ni prix d
   expect(mockPut).toHaveBeenCalledWith("/admin/configurateur-couts/hypotheses", { mois: 12, agents: 5, clients: 60, pieces: 3000 }, { params: { scenario: 1 } });
   expect(conteneur.querySelector('[data-testid="essai-enregistrer"]')).toBeNull();                 // plus rien à enregistrer
   expect(conteneur.textContent).not.toContain("Modifié, non enregistré");
+  act(() => racine.unmount());
+});
+
+test("lot 133 — onglet « Graphiques » : relevé des trois scénarios, choix du graphe, couleur par scénario", async () => {
+  // Les graphes eux-mêmes ne se dessinent pas ici (pas de taille d'écran) : on vérifie l'onglet, la liste et le tableau
+  const RELEVE = [{ numero: 1, nom: "Scénario 1", mois: 12, initial: 900000, mensuel: 18000, recurrent: 216000, total: 1116000 },
+    { numero: 2, nom: "Scénario 2", mois: 12, initial: 500000, mensuel: 10000, recurrent: 120000, total: 620000 },
+    { numero: 3, nom: "Scénario 3", mois: 24, initial: 100000, mensuel: 5000, recurrent: 120000, total: 220000 }];
+  mockGet.mockImplementation((url) => Promise.resolve({ data: url.endsWith("/graphique") ? { scenarios: RELEVE }
+    : { acces: "consultation", configuration: { titre: "t", nom: "Scénario 1", mois: 12, agents: 3, clients: 60, pieces: 3000 }, calcul: { mois: 12, sections: [], global: { initial: 900000, mensuel: 18000, recurrent: 216000, total: 1116000 } }, scenario: 1, scenarios: ONGLETS } }));
+  const conteneur = document.createElement("div"); document.body.appendChild(conteneur);
+  const racine = createRoot(conteneur);
+  await act(async () => { racine.render(<ConfigurateurCouts />); });
+  await act(() => new Promise((r) => setTimeout(r, 30)));
+  expect(conteneur.querySelector('[data-testid="configurateur-graphiques"]')).toBeNull();
+  await act(async () => { conteneur.querySelector('[data-testid="onglet-graphiques"]').click(); });
+  await act(() => new Promise((r) => setTimeout(r, 30)));
+  expect(mockGet).toHaveBeenCalledWith("/admin/configurateur-couts/graphique");
+  const texte = () => conteneur.querySelector('[data-testid="graphe-tableau"]').textContent.replace(/[\u00a0\u202f]/g, " ");
+  expect(texte()).toContain("1 116 000"); expect(texte()).toContain("620 000"); expect(texte()).toContain("220 000");
+  // Liste des graphes et une couleur différente par scénario
+  const choix = conteneur.querySelector('[data-testid="graphe-choix"]');
+  expect([...choix.options].map((o) => o.value)).toEqual(["barres", "empile", "lignes", "aires", "camembert"]);
+  const couleurs = [...conteneur.querySelectorAll('[data-testid="graphe-legende"] span span')].map((x) => x.style.background);
+  expect(new Set(couleurs).size).toBe(3);
+  await act(async () => { choix.value = "lignes"; choix.dispatchEvent(new Event("change", { bubbles: true })); });
+  expect(conteneur.querySelector('[data-testid="graphe-cumul"]')).not.toBeNull();
+  // Retour sur un scénario : les graphiques se ferment
+  await act(async () => { conteneur.querySelector('[data-testid="scenario-1"]').click(); });
+  expect(conteneur.querySelector('[data-testid="configurateur-graphiques"]')).toBeNull();
   act(() => racine.unmount());
 });

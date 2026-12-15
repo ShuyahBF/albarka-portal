@@ -451,6 +451,25 @@ async def obtenir(vue: str = "", scenario: int = NumeroScenario,
     return {**_vue(config), "categories": await lire_categories(scenarios), "scenario": scenario, "scenarios": _onglets(scenarios)}
 
 
+def resume_graphique(scenarios: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+    """Lot 133 — les montants que l'onglet « Graphiques » dessine, pour chacun des 3 scénarios : coût initial, récurrent
+    par mois, récurrent sur la durée et coût global. Aucun prix de revient ni marge : la même réponse sert au DG."""
+    resume = []
+    for numero, config in enumerate(scenarios, start=1):
+        calcul = calculer(config)
+        g = calcul["global"]
+        resume.append({"numero": numero, "nom": config.get("nom") or f"Scénario {numero}", "mois": calcul["mois"],
+                       "initial": g["initial"], "mensuel": g["mensuel"], "recurrent": g["recurrent"], "total": g["total"]})
+    return resume
+
+
+@router.get("/graphique")
+async def graphique(user: dict = Depends(require_lecture)):
+    """Coûts ENREGISTRÉS des 3 scénarios (super admin et DG). La page relit cette route toutes les 5 secondes : une seule
+    lecture de la base, calcul en mémoire."""
+    return {"scenarios": resume_graphique(await lire_tout())}
+
+
 @router.put("")
 async def enregistrer(payload: ConfigurationCorps, scenario: int = NumeroScenario, user: dict = Depends(require_admin_portail)):
     lignes = []
