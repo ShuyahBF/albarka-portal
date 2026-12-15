@@ -7,5 +7,5 @@
 # Effet voulu : ce fichier étant dans le dossier backend, sa modification force
 # Render à redéployer le serveur, ce qui incrémente aussi le numéro de version
 # (1.N, compteur de déploiements, voir version_deploiement.py).
-LOT = "136"
-LOT_LIBELLE = "Configurateur de coûts : export et import des catégories, éléments et coûts (fichier commun avec SAWALI) ; à l'import, un intitulé déjà présent est conservé."
+LOT = "137"
+LOT_LIBELLE = "Configurateur de coûts — import : une ligne dont l'intitulé existe déjà est mise à jour (intitulé gardé, autres champs repris du fichier)."

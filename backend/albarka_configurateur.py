@@ -668,24 +668,30 @@ def fichier_export(origine: str, scenarios: List[Dict[str, Any]], categories: Li
 
 def fusionner_import(cible: Dict[str, Any], source: ScenarioImport) -> Dict[str, int]:
     """Fusionne dans le scénario `cible` (modifié sur place) les éléments du scénario importé.
-    Règle du propriétaire : un élément dont l'INTITULÉ existe déjà dans le scénario est CONSERVÉ tel quel (aucun de ses
-    champs n'est touché, il n'est pas doublé) ; les autres éléments sont ajoutés avec tous leurs champs.
+    Règle du propriétaire (15/12/2026) : un élément dont l'INTITULÉ existe déjà dans le scénario est MIS À JOUR — son
+    intitulé (et son identifiant) sont conservés, ses autres champs (catégorie, quantité, prix de revient, périodicité,
+    base de comptage) prennent les valeurs du fichier ; il n'est jamais doublé. Les autres éléments sont ajoutés.
     Marge, durée et hypothèses du scénario sont conservées, sauf s'il était vide : il reprend alors celles du fichier."""
     lignes = cible.setdefault("lignes", [])
     etait_vide = not lignes
-    connus = {_cle(x.get("intitule")) for x in lignes}
-    bilan = {"ajoutees": 0, "conservees": 0}
+    connus = {_cle(x.get("intitule")): x for x in lignes}   # intitulé (sans majuscules ni espaces) → ligne en place
+    bilan = {"ajoutees": 0, "mises_a_jour": 0, "inchangees": 0}
     for ligne in source.lignes:
         if ligne.periodicite not in PERIODICITES:
             raise HTTPException(status_code=422, detail=f"« {ligne.intitule} » : périodicité attendue unique ou mensuel")
         if ligne.base not in BASES:
             raise HTTPException(status_code=422, detail=f"« {ligne.intitule} » : quantité comptée fixe, agent, client ou pieces")
         cle = _cle(ligne.intitule)
-        if cle in connus:                                   # intitulé déjà présent : la ligne en place est gardée
-            bilan["conservees"] += 1
+        valeurs = {"categorie": ligne.categorie.strip(), "quantite": ligne.quantite, "prix_revient": ligne.prix_revient,
+                   "periodicite": ligne.periodicite, "base": ligne.base}
+        en_place = connus.get(cle)
+        if en_place is not None:                            # intitulé déjà présent : on met à jour ses autres champs
+            change = any(en_place.get(k) != v for k, v in valeurs.items())
+            en_place.update(valeurs)
+            bilan["mises_a_jour" if change else "inchangees"] += 1
             continue
-        connus.add(cle)
         lignes.append(_ligne(ligne.categorie.strip(), ligne.intitule.strip(), ligne.quantite, ligne.prix_revient, ligne.periodicite, ligne.base))
+        connus[cle] = lignes[-1]
         bilan["ajoutees"] += 1
     if len(lignes) > LIGNES_MAX:
         raise HTTPException(status_code=422, detail=f"Scénario {source.numero} : plus de {LIGNES_MAX} lignes après l'import")
@@ -720,16 +726,16 @@ async def exporter(user: dict = Depends(require_admin_portail)):
 @router.post("/import")
 async def importer(fichier: FichierImport, scenario: int = NumeroScenario, user: dict = Depends(require_admin_portail)):
     """Importe un fichier exporté d'ALBARKA ou de SAWALI : scénario 1 du fichier vers le scénario 1, etc.
-    Un intitulé déjà présent est conservé tel quel ; les éléments nouveaux et les catégories nouvelles sont ajoutés."""
+    Un intitulé déjà présent est mis à jour (ses autres champs prennent les valeurs du fichier) ; les éléments nouveaux et les catégories nouvelles sont ajoutés."""
     controler_fichier(fichier)
     scenarios = await lire_tout()
     # Catégories connues AVANT l'import (comparaison sans majuscules ni espaces), pour compter les nouvelles
     connues = {_cle(c["nom"]) for c in await lire_categories(scenarios)}
-    bilan = {"ajoutees": 0, "conservees": 0, "categories": 0}
+    bilan = {"ajoutees": 0, "mises_a_jour": 0, "inchangees": 0, "categories": 0}
     for source in fichier.scenarios:
         resultat = fusionner_import(scenarios[source.numero - 1], source)
-        bilan["ajoutees"] += resultat["ajoutees"]
-        bilan["conservees"] += resultat["conservees"]
+        for compteur, nombre in resultat.items():
+            bilan[compteur] += nombre
     nouvelles: List[str] = []
     for nom in fichier.categories:
         nom = str(nom).strip()[:60]

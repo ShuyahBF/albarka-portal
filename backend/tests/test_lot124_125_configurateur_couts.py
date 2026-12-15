@@ -377,8 +377,8 @@ def test_lot133_graphique_des_trois_scenarios_pour_le_super_admin_et_le_dg(env):
 # ───────────────────────── Lot 136 — export et import ─────────────────────────
 
 def test_lot136_export_puis_import_conserve_les_intitules_existants(env):
-    """L'export donne catégories, éléments et coûts ; à l'import, un intitulé déjà présent est conservé tel quel,
-    un élément nouveau est ajouté avec tous ses champs, une catégorie nouvelle rejoint la liste."""
+    """L'export donne catégories, éléments et coûts ; à l'import, un intitulé déjà présent est MIS À JOUR (intitulé gardé,
+    autres champs repris du fichier), un élément nouveau est ajouté, une catégorie nouvelle rejoint la liste."""
     export = env.get(f"{BASE}/export", headers=ADMIN)
     assert export.status_code == 200 and "attachment" in export.headers["content-disposition"]
     fichier = export.json()
@@ -395,17 +395,18 @@ def test_lot136_export_puis_import_conserve_les_intitules_existants(env):
     fichier["categories"] = ["Logiciels", "Sécurité"]
     r = env.post(f"{BASE}/import", json=fichier, headers=ADMIN)
     assert r.status_code == 200, r.text
-    assert r.json()["import"] == {"ajoutees": 1, "conservees": 1, "categories": 2}
+    assert r.json()["import"] == {"ajoutees": 1, "mises_a_jour": 1, "inchangees": 0, "categories": 2}
     apres = r.json()["configuration"]
     assert len(apres["lignes"]) == nombre + 1 and apres["marge"] == marge              # marge du scénario conservée
     gardee = next(x for x in apres["lignes"] if x["intitule"] == premiere["intitule"])
-    assert gardee["prix_revient"] == premiere["prix_revient"] and gardee["quantite"] == premiere["quantite"]
+    assert gardee["prix_revient"] == 1 and gardee["quantite"] == 99                      # intitulé gardé, autres champs du fichier
+    assert sum(1 for x in apres["lignes"] if x["intitule"].strip().lower() == premiere["intitule"].lower()) == 1   # jamais doublée
     ajoutee = next(x for x in apres["lignes"] if x["intitule"] == "Licence de signature")
     assert (ajoutee["categorie"], ajoutee["quantite"], ajoutee["prix_revient"], ajoutee["periodicite"], ajoutee["base"]) == ("Logiciels", 2, 40000, "mensuel", "agent")
     assert {"Logiciels", "Sécurité"} <= {c["nom"] for c in r.json()["categories"]}
     # Les scénarios 2 et 3, absents du fichier, ne bougent pas ; un second import identique n'ajoute plus rien
     assert len(env.get(f"{BASE}?scenario=2", headers=ADMIN).json()["configuration"]["lignes"]) == nombre
-    assert env.post(f"{BASE}/import", json=fichier, headers=ADMIN).json()["import"] == {"ajoutees": 0, "conservees": 2, "categories": 0}
+    assert env.post(f"{BASE}/import", json=fichier, headers=ADMIN).json()["import"] == {"ajoutees": 0, "mises_a_jour": 0, "inchangees": 2, "categories": 0}
 
 
 def test_lot136_import_refuse_un_fichier_etranger_et_les_autres_comptes(env):
