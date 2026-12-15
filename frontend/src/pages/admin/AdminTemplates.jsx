@@ -344,9 +344,9 @@ export default function AdminTemplates() {
       {preset.mission && <p className={ui.badge.violet}>Choisissez le modèle à générer pour la mission sélectionnée (bouton « Générer »).</p>}
 
       <div className={ui.tabs}>
-        <button type="button" onClick={() => setTab("templates")} className={ui.tab(tab === "templates")} data-testid="tab-templates"><FileSignature className="h-3.5 w-3.5" /> Modèles ({(templates || []).length})</button>
-        <button type="button" onClick={() => setTab("docs")} className={ui.tab(tab === "docs")} data-testid="tab-docs"><FileText className="h-3.5 w-3.5" /> Documents générés ({(docs || []).length})</button>
-        <button type="button" onClick={() => setTab("paper")} className={ui.tab(tab === "paper")} data-testid="tab-paper"><Printer className="h-3.5 w-3.5" /> Papiers à en-tête & signataire</button>
+        <button type="button" onClick={() => setTab("templates")} role="tab" aria-selected={tab === "templates"} className={ui.tab(tab === "templates")} data-testid="tab-templates"><FileSignature className="h-3.5 w-3.5" /> Modèles ({(templates || []).length})</button>
+        <button type="button" onClick={() => setTab("docs")} role="tab" aria-selected={tab === "docs"} className={ui.tab(tab === "docs")} data-testid="tab-docs"><FileText className="h-3.5 w-3.5" /> Documents générés ({(docs || []).length})</button>
+        <button type="button" onClick={() => setTab("paper")} role="tab" aria-selected={tab === "paper"} className={ui.tab(tab === "paper")} data-testid="tab-paper"><Printer className="h-3.5 w-3.5" /> Papiers à en-tête & signataire</button>
       </div>
 
       {tab === "paper" ? <DocSettingsPanel /> : tab === "templates" ? (

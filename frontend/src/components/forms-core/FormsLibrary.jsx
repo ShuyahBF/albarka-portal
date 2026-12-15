@@ -202,7 +202,7 @@ export default function FormsLibrary({ apiBase = "/forms", basePath = "/admin/fo
       {/* Onglets soulignés : formulaires actifs / archivés */}
       <div className={ui.tabs}>
         {[[false, "Mes formulaires"], [true, "Archivés"]].map(([k, l]) => (
-          <button key={l} type="button" onClick={() => setArchived(k)} className={ui.tab(archived === k)} data-testid={`forms-tab-${k ? "archived" : "active"}`}>
+          <button key={l} type="button" onClick={() => setArchived(k)} role="tab" aria-selected={archived === k} className={ui.tab(archived === k)} data-testid={`forms-tab-${k ? "archived" : "active"}`}>
             {k ? <Archive className="h-3.5 w-3.5" /> : <FileText className="h-3.5 w-3.5" />} {l}
           </button>
         ))}

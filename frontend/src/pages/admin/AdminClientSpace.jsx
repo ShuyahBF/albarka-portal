@@ -20,7 +20,7 @@ export default function AdminClientSpace() {
   // Bouton de choix du mode (style onglet)
   const modeBtn = (key, Icon, label) => (
     <button type="button" onClick={() => setMode(key)} data-testid={`cs-mode-${key}`}
-      className={`inline-flex items-center gap-2 px-4 py-2 rounded-full text-sm border ${mode === key ? "bg-[#0F6B4A] text-white border-[#0F6B4A]" : "bg-white text-slate-700"}`}>
+      role="tab" aria-selected={mode === key} className={`inline-flex items-center gap-2 px-4 py-2 rounded-full text-sm border ${mode === key ? "bg-[#0F6B4A] text-white border-[#0F6B4A]" : "bg-white text-slate-700"}`}>
       <Icon className="w-4 h-4" /> {label}
     </button>
   );

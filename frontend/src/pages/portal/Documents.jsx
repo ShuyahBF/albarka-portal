@@ -275,7 +275,7 @@ export default function Documents({ tenantIdOverride = null, hideUpload = false 
         <div className="inline-flex rounded-lg border border-border bg-white p-1" data-testid="ocr-view-toggle">
           {[["pieces", "Pièces"], ["ocr", "Tableau de bord OCR"]].map(([value, label]) => (
             <button key={value} type="button" onClick={() => setView(value)}
-              className={`px-4 py-1.5 text-sm rounded-md ${view === value ? "bg-[#0F6B4A] text-white" : "hover:bg-[#0F6B4A]/5"}`}
+              role="tab" aria-selected={view === value} className={`px-4 py-1.5 text-sm rounded-md ${view === value ? "bg-[#0F6B4A] text-white" : "hover:bg-[#0F6B4A]/5"}`}
               data-testid={`ocr-view-${value}`}>
               {label}
             </button>
