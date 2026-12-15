@@ -1,5 +1,6 @@
 /*
-  Lot 124 — « Configurateur de coûts » des missions de suivi sur le terrain (compte administrateur du portail UNIQUEMENT).
+  Lot 124 — « Configurateur de coûts » des missions de suivi sur le terrain (lot 125 : super admin = accès complet ; DG = consultation,
+  sans prix de revient ni marge, que le serveur ne lui envoie pas ; personne d'autre).
   Rubriques d'une ligne : catégorie, intitulé, quantité, prix de revient, coût.  Coût = Prix de revient × (1 + marge / 100).
   Deux tableaux (investissement initial, coûts récurrents par mois) et le coût global ; tout se recalcule à l'écran dès
   qu'on change la marge ou une ligne, puis « Enregistrer » garde le chiffrage. Impression : page HTML du serveur
@@ -37,14 +38,18 @@ export default function ConfigurateurCouts() {
   const [erreur, setErreur] = useState("");
   const [occupe, setOccupe] = useState(false);
   const [saisie, setSaisie] = useState(null);          // ligne ouverte dans la fenêtre (création ou modification)
+  const [acces, setAcces] = useState("complet");       // lot 125 : « complet » (super admin) ou « consultation » (DG)
+  const [calculServeur, setCalculServeur] = useState(null);   // montants déjà calculés par le serveur (consultation)
 
   // Lecture du chiffrage enregistré (le serveur crée le chiffrage de départ à la première ouverture)
   useEffect(() => {
-    apiClient.get("/admin/configurateur-couts").then(({ data }) => setConfig(data.configuration)).catch((e) => setErreur(extractError(e, "Accès refusé")));
+    apiClient.get("/admin/configurateur-couts").then(({ data }) => { setAcces(data.acces || "complet"); setCalculServeur(data.calcul); setConfig(data.configuration); }).catch((e) => setErreur(extractError(e, "Accès refusé")));
   }, []);
 
   // Tout est recalculé à l'écran à chaque changement (marge, mois, lignes)
-  const calcul = useMemo(() => calculer(config), [config]);
+  // En consultation (DG), la page n'a pas le prix de revient : elle affiche les montants calculés par le serveur
+  const complet = acces === "complet";
+  const calcul = useMemo(() => (complet ? calculer(config) : calculServeur), [config, complet, calculServeur]);
   const suggestions = useMemo(() => categories(config?.lignes), [config]);
 
   const changer = (cle, valeur) => { setConfig((c) => ({ ...c, [cle]: valeur })); setModifie(true); };
@@ -106,19 +111,25 @@ export default function ConfigurateurCouts() {
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h1 className="text-2xl font-semibold flex items-center gap-2"><Calculator className="w-6 h-6 text-[#0F6B4A]" /> Configurateur de coûts</h1>
-          <p className="text-sm text-muted-foreground mt-1 max-w-3xl">{config.titre}. Coût = Prix de revient × (1 + marge / 100) ; total d'une ligne = quantité × coût. Montants en FCFA.</p>
+          <p className="text-sm text-muted-foreground mt-1 max-w-3xl">{config.titre}. {complet ? "Coût = Prix de revient × (1 + marge / 100) ; total" : "Total"} d'une ligne = quantité × coût. Montants en FCFA.{!complet && config.hypotheses ? ` Hypothèses : ${config.hypotheses}.` : ""}</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           {modifie && <span className="text-xs font-semibold text-orange-700" data-testid="configurateur-modifie">Modifié, non enregistré</span>}
+          {/* Saisie et version interne : super admin seulement (lot 125) */}
+          {complet && (<>
           <Button size="sm" className="bg-[#0F6B4A] hover:bg-[#0A4E36] text-white" onClick={() => setSaisie({ ...LIGNE_VIDE })}><Plus className="w-4 h-4 mr-1" /> Nouvelle ligne</Button>
           <Button size="sm" variant="outline" disabled={!modifie || occupe} onClick={enregistrer} data-testid="configurateur-enregistrer"><Save className="w-4 h-4 mr-1" /> Enregistrer</Button>
           <Button size="sm" variant="outline" disabled={modifie} title={modifie ? "Enregistrez d'abord : la page imprime le chiffrage enregistré" : "Avec le prix de revient et la marge"} onClick={() => imprimer("interne")}><Printer className="w-4 h-4 mr-1" /> Imprimer</Button>
-          <Button size="sm" variant="outline" disabled={modifie} title={modifie ? "Enregistrez d'abord : la page imprime le chiffrage enregistré" : "Sans le prix de revient ni la marge"} onClick={() => imprimer("client")}><Printer className="w-4 h-4 mr-1" /> Imprimer la version client</Button>
+          </>)}
+          <Button size="sm" variant="outline" disabled={modifie} title={modifie ? "Enregistrez d'abord : la page imprime le chiffrage enregistré" : (complet ? "Sans le prix de revient ni la marge" : "Ouvrir la page à imprimer")} onClick={() => imprimer("client")}><Printer className="w-4 h-4 mr-1" /> {complet ? "Imprimer la version client" : "Imprimer"}</Button>
+          {complet && (
           <Button size="sm" variant="ghost" disabled={occupe} onClick={reinitialiser}><RotateCcw className="w-4 h-4 mr-1" /> Chiffrage de départ</Button>
+          )}
         </div>
       </div>
 
       {/* Paramètres du chiffrage */}
+      {complet && (
       <div className="albarka-card p-4 grid gap-4 md:grid-cols-4 border-l-4 border-l-emerald-600">
         <Champ libelle="Marge (%)" icone={Percent} obligatoire aide="Appliquée à toutes les lignes">
           <input className={`${champ} text-right tabular-nums`} inputMode="decimal" value={config.marge} onChange={(e) => changer("marge", e.target.value)} data-testid="configurateur-marge" />
@@ -132,6 +143,7 @@ export default function ConfigurateurCouts() {
           </Champ>
         </div>
       </div>
+      )}
 
       {/* Un tableau par section : investissement initial, puis coûts récurrents par mois */}
       {calcul.sections.map((s) => (
@@ -144,10 +156,10 @@ export default function ConfigurateurCouts() {
                   <th className="p-3">Catégorie</th>
                   <th className="p-3">Intitulé</th>
                   <th className="p-3 text-right">Quantité</th>
-                  <th className="p-3 text-right text-sky-800">Prix de revient</th>
+                  {complet && <th className="p-3 text-right text-sky-800">Prix de revient</th>}
                   <th className="p-3 text-right text-emerald-800">Coût</th>
                   <th className="p-3 text-right">Total</th>
-                  <th className="p-3 text-right">Actions</th>
+                  {complet && <th className="p-3 text-right">Actions</th>}
                 </tr>
               </thead>
               <tbody>
@@ -156,22 +168,24 @@ export default function ConfigurateurCouts() {
                     <td className="p-3 text-slate-700">{l.categorie}</td>
                     <td className="p-3 font-medium">{l.intitule}</td>
                     <td className="p-3 text-right tabular-nums">{fr(l.quantite)}</td>
-                    <td className="p-3 text-right tabular-nums text-sky-800">{fr(l.prix_revient)}</td>
+                    {complet && <td className="p-3 text-right tabular-nums text-sky-800">{fr(l.prix_revient)}</td>}
                     <td className="p-3 text-right tabular-nums text-emerald-800">{fr(l.cout)}</td>
                     <td className="p-3 text-right tabular-nums font-semibold">{fr(l.total)}</td>
+                    {complet && (
                     <td className="p-3 text-right whitespace-nowrap">
                       <button type="button" className="p-1.5 rounded hover:bg-slate-100 text-sky-700" title="Modifier la ligne" aria-label={`Modifier ${l.intitule}`} onClick={() => setSaisie({ ...l, quantite: String(l.quantite), prix_revient: String(l.prix_revient) })}><Pencil className="w-4 h-4" /></button>
                       <button type="button" className="p-1.5 rounded hover:bg-red-50 text-red-700" title="Supprimer la ligne" aria-label={`Supprimer ${l.intitule}`} onClick={() => supprimer(l)}><Trash2 className="w-4 h-4" /></button>
                     </td>
+                    )}
                   </tr>
                 ))}
-                {s.lignes.length === 0 && <tr><td colSpan={7} className="p-4 text-center text-muted-foreground">Aucune ligne dans cette section.</td></tr>}
+                {s.lignes.length === 0 && <tr><td colSpan={complet ? 7 : 5} className="p-4 text-center text-muted-foreground">Aucune ligne dans cette section.</td></tr>}
               </tbody>
               <tfoot>
                 <tr className="bg-orange-50 font-semibold">
-                  <td className="p-3" colSpan={5}>Total — {s.titre.toLowerCase()}</td>
+                  <td className="p-3" colSpan={complet ? 5 : 4}>Total — {s.titre.toLowerCase()}</td>
                   <td className="p-3 text-right tabular-nums" data-testid={`configurateur-total-${s.periodicite}`}>{fr(s.total)}</td>
-                  <td className="p-3" />
+                  {complet && <td className="p-3" />}
                 </tr>
               </tfoot>
             </table>
@@ -187,8 +201,8 @@ export default function ConfigurateurCouts() {
             <tbody>
               <tr className="border-b"><td className="p-3">Investissement initial</td><td className="p-3 text-right tabular-nums">{fr(calcul.global.initial)}</td></tr>
               <tr className="border-b"><td className="p-3">Récurrent sur {calcul.mois} mois ({fr(calcul.global.mensuel)} par mois)</td><td className="p-3 text-right tabular-nums">{fr(calcul.global.recurrent)}</td></tr>
-              <tr className="border-b text-sky-800"><td className="p-3">Total au prix de revient (interne)</td><td className="p-3 text-right tabular-nums">{fr(calcul.global.total_revient)}</td></tr>
-              <tr className="border-b text-sky-800"><td className="p-3">Marge dégagée (interne)</td><td className="p-3 text-right tabular-nums">{fr(calcul.global.total - calcul.global.total_revient)}</td></tr>
+              {complet && <tr className="border-b text-sky-800"><td className="p-3">Total au prix de revient (interne)</td><td className="p-3 text-right tabular-nums">{fr(calcul.global.total_revient)}</td></tr>}
+              {complet && <tr className="border-b text-sky-800"><td className="p-3">Marge dégagée (interne)</td><td className="p-3 text-right tabular-nums">{fr(calcul.global.total - calcul.global.total_revient)}</td></tr>}
             </tbody>
             <tfoot>
               <tr className="bg-orange-50 font-semibold"><td className="p-3">Coût global sur {calcul.mois} mois</td><td className="p-3 text-right tabular-nums" data-testid="configurateur-total-global">{fr(calcul.global.total)}</td></tr>
