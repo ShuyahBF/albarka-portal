@@ -171,7 +171,7 @@ const STAFF_MENU = [
   { to: "/admin/outils-numeriques/gestion", label: "Gestion des outils", icon: SlidersHorizontal, superAdminOnly: true },
   // Lot 13.2 : sauvegardes de la base — compte admin du portail UNIQUEMENT
   { to: "/admin/sauvegardes", label: "Sauvegardes", icon: DatabaseBackup, superAdminOnly: true },
-  // Lots 124 et 125 : configurateur de coûts des missions de terrain — compte admin du portail (accès complet) et DG (consultation) UNIQUEMENT
+  // Lots 124 et 125 : configurateur de coûts des missions de terrain — consultation pour le compte admin du portail et le DG UNIQUEMENT (lot 127 : la saisie est dans Paramètres)
   { to: "/admin/configurateur-couts", label: "Configurateur de coûts", icon: Calculator, adminPortailOuDg: true, depuis: "2026-12-15" },
   // Lot 9 : outils à télécharger, pour tout collaborateur
   { to: "/admin/outils-numeriques", label: "Outils Numériques", icon: HardDriveDownload, end: true, alwaysAllowed: true },

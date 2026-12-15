@@ -32,7 +32,9 @@ function Champ({ libelle, icone: Icone, obligatoire, aide, children }) {
   );
 }
 
-export default function ConfigurateurCouts() {
+// Lot 127 — deux entrées : le menu du portail ouvre la CONSULTATION (même vue pour le DG et le super admin) ;
+// Paramètres → « Configurateur de coûts » ouvre la saisie (`parametrage`), réservée au super admin.
+export default function ConfigurateurCouts({ parametrage = false }) {
   const [config, setConfig] = useState(null);          // chiffrage en cours de saisie
   const [modifie, setModifie] = useState(false);       // « Modifié, non enregistré » (règle 15)
   const [erreur, setErreur] = useState("");
@@ -43,8 +45,8 @@ export default function ConfigurateurCouts() {
 
   // Lecture du chiffrage enregistré (le serveur crée le chiffrage de départ à la première ouverture)
   useEffect(() => {
-    apiClient.get("/admin/configurateur-couts").then(({ data }) => { setAcces(data.acces || "complet"); setCalculServeur(data.calcul); setConfig(data.configuration); }).catch((e) => setErreur(extractError(e, "Accès refusé")));
-  }, []);
+    apiClient.get("/admin/configurateur-couts", { params: parametrage ? {} : { vue: "consultation" } }).then(({ data }) => { setAcces(data.acces || "complet"); setCalculServeur(data.calcul); setConfig(data.configuration); }).catch((e) => setErreur(extractError(e, "Accès refusé")));
+  }, [parametrage]);
 
   // Tout est recalculé à l'écran à chaque changement (marge, mois, lignes)
   // En consultation (DG), la page n'a pas le prix de revient : elle affiche les montants calculés par le serveur
@@ -121,7 +123,7 @@ export default function ConfigurateurCouts() {
           <Button size="sm" variant="outline" disabled={!modifie || occupe} onClick={enregistrer} data-testid="configurateur-enregistrer"><Save className="w-4 h-4 mr-1" /> Enregistrer</Button>
           <Button size="sm" variant="outline" disabled={modifie} title={modifie ? "Enregistrez d'abord : la page imprime le chiffrage enregistré" : "Avec le prix de revient et la marge"} onClick={() => imprimer("interne")}><Printer className="w-4 h-4 mr-1" /> Imprimer</Button>
           </>)}
-          <Button size="sm" variant="outline" disabled={modifie} title={modifie ? "Enregistrez d'abord : la page imprime le chiffrage enregistré" : (complet ? "Sans le prix de revient ni la marge" : "Ouvrir la page à imprimer")} onClick={() => imprimer("client")}><Printer className="w-4 h-4 mr-1" /> {complet ? "Imprimer la version client" : "Imprimer"}</Button>
+          <Button size="sm" variant="outline" disabled={modifie} title={modifie ? "Enregistrez d'abord : la page imprime le chiffrage enregistré" : (complet ? "Sans le prix de revient ni la marge" : "Ouvrir la page à imprimer")} onClick={() => imprimer(complet ? "client" : "total")}><Printer className="w-4 h-4 mr-1" /> {complet ? "Imprimer la version client" : "Imprimer"}</Button>
           {complet && (
           <Button size="sm" variant="ghost" disabled={occupe} onClick={reinitialiser}><RotateCcw className="w-4 h-4 mr-1" /> Chiffrage de départ</Button>
           )}

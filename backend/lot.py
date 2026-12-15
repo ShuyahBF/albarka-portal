@@ -7,5 +7,5 @@
 # Effet voulu : ce fichier étant dans le dossier backend, sa modification force
 # Render à redéployer le serveur, ce qui incrémente aussi le numéro de version
 # (1.N, compteur de déploiements, voir version_deploiement.py).
-LOT = "126"
-LOT_LIBELLE = "Configurateur de coûts : le DG ne voit que le prix total de chaque ligne (ni marge, ni prix de revient, ni coût unitaire) ; seul le super admin configure."
+LOT = "127"
+LOT_LIBELLE = "Configurateur de coûts : depuis le portail, le super admin voit la même vue que le DG ; la saisie (ajouter, modifier, supprimer) se fait dans Paramètres."

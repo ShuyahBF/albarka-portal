@@ -23,6 +23,7 @@ import DocSettingsPanel from "@/pages/admin/DocSettingsPanel";
 import PispiPanel from "@/pages/admin/PispiPanel";
 import { useAuth } from "@/contexts/AuthContext";
 import AlerteMaintenanceCard from "@/pages/admin/AlerteMaintenanceCard";   // lot 44
+import ConfigurateurCouts from "@/pages/admin/ConfigurateurCouts";   // lot 127 : saisie du configurateur de coûts (super admin)
 
 const FIELDS_TABS = ["cabinet", "whatsapp", "notifications", "rapports"];
 
@@ -220,6 +221,10 @@ export default function AdminSettings() {
           {/* Lot 44 : alerte / incident et déconnexion programmée — super-admin seul */}
           {(user?.email || "").toLowerCase() === "admin@sawalismartsystems.com" && (
             <TabsTrigger value="alerte" data-testid="tab-alerte">Alerte et maintenance</TabsTrigger>
+          )}
+          {/* Lot 127 : saisie du configurateur de coûts (lignes, prix de revient, marge) — super-admin seul */}
+          {(user?.email || "").toLowerCase() === "admin@sawalismartsystems.com" && (
+            <TabsTrigger value="configurateur-couts" data-testid="tab-configurateur-couts">Configurateur de coûts</TabsTrigger>
           )}
         </TabsList>
 
@@ -434,6 +439,10 @@ export default function AdminSettings() {
 
         {(user?.email || "").toLowerCase() === "admin@sawalismartsystems.com" && (
           <TabsContent value="alerte" className="pt-6"><AlerteMaintenanceCard /></TabsContent>
+        )}
+        {/* Lot 127 : ici le super admin ajoute, modifie et supprime les lignes ; le menu du portail ne fait que consulter */}
+        {(user?.email || "").toLowerCase() === "admin@sawalismartsystems.com" && (
+          <TabsContent value="configurateur-couts" className="pt-6"><ConfigurateurCouts parametrage /></TabsContent>
         )}
 
         {/* --- WHATSAPP --- */}
