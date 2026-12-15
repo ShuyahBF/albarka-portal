@@ -21,6 +21,14 @@ DROITS (lot 125, demande du propriétaire du 15/12/2026 : « visible que du supe
   se connecter avec le compte du DG ; la saisie se fait dans Paramètres → « Configurateur de coûts ».
 La page à imprimer « version client » ne montre ni le prix de revient ni la marge.
 
+HYPOTHÈSES CHIFFRÉES (lot 128, demande du propriétaire du 15/12/2026 : « que le DG puisse configurer le nombre d'agents
+et de pièces depuis ce bloc pour en voir l'impact sur les coûts ») :
+  - le chiffrage garde `agents`, `clients` et `pieces` (pièces par mois) ;
+  - chaque ligne dit comment sa quantité est comptée (`base`) : « fixe » (quantité telle quelle), « agent » (quantité PAR
+    agent) ou « pieces » (quantité POUR 1 000 pièces par mois). Quantité retenue = quantité × 1, × agents, ou × pièces / 1 000 ;
+  - le DG (et le super admin depuis le portail) règle durée, agents et pièces : c'est une SIMULATION, recalculée par le
+    serveur (`?agents=&pieces=&mois=`) et jamais enregistrée. Seul le super admin enregistre, dans Paramètres.
+
 Pour un développeur WinDev : un seul enregistrement dans la collection `configurateur_couts` (comme un fichier de
 paramètres à une ligne) ; les montants ne sont JAMAIS stockés, ils sont recalculés à chaque lecture.
 """
@@ -32,7 +40,7 @@ from datetime import datetime, timezone
 from decimal import ROUND_HALF_UP, Decimal
 from typing import Any, Dict, List, Optional
 
-from fastapi import APIRouter, Depends, HTTPException, Response
+from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from pydantic import BaseModel, Field
 
 from albarka_auth import get_current_user
@@ -45,39 +53,90 @@ IDENTIFIANT = "missions_terrain"                       # un seul chiffrage pour 
 PERIODICITES = ("unique", "mensuel")                   # investissement de départ / récurrent chaque mois
 TITRES_PERIODICITE = {"unique": "Investissement initial", "mensuel": "Coûts récurrents, par mois"}
 LIGNES_MAX = 200
+AGENTS_MAX, PIECES_MAX = 1000, 10_000_000              # bornes des hypothèses (saisie et simulation)
 
 
 # ───────────────────────── Chiffrage de départ ─────────────────────────
 
-def _ligne(categorie: str, intitule: str, quantite: float, prix_revient: float, periodicite: str) -> Dict[str, Any]:
+BASES = ("fixe", "agent", "pieces")                    # lot 128 : comment la quantité d'une ligne est comptée
+LIBELLES_BASE = {"fixe": "", "agent": "par agent", "pieces": "pour 1 000 pièces par mois"}
+AGENTS_DEPART, CLIENTS_DEPART, PIECES_DEPART = 3, 60, 3000
+
+
+def _ligne(categorie: str, intitule: str, quantite: float, prix_revient: float, periodicite: str, base: str = "fixe") -> Dict[str, Any]:
     return {"id": uuid.uuid4().hex[:12], "categorie": categorie, "intitule": intitule, "quantite": quantite,
-            "prix_revient": prix_revient, "periodicite": periodicite}
+            "prix_revient": prix_revient, "periodicite": periodicite, "base": base}
+
+
+# Lignes du chiffrage de départ du lot 124 (quantités figées pour 3 agents) : sert UNIQUEMENT à reconnaître un chiffrage
+# resté tel quel, pour le remplacer par celui du lot 128 (quantités par agent et par pièces). Voir `mettre_a_niveau`.
+_LIGNES_LOT_124 = {
+    ("Scanner portable à chargeur, recto verso", 3, 300000), ("Ordinateur portable (16 Go, SSD, Windows Pro)", 3, 450000),
+    ("Routeur 4G de poche", 3, 30000), ("Batterie externe pour le portable", 3, 50000),
+    ("Sacoche renforcée, câbles, multiprise", 3, 25000), ("Clé chiffrée de secours", 3, 20000),
+    ("Formation des agents et imprévus", 1, 275000), ("Forfait Internet mobile", 3, 15000),
+    ("MongoDB Atlas (formule avec sauvegardes)", 1, 35000), ("Render (serveur et traitement en arrière-plan)", 1, 18000),
+    ("Stockage des pièces (Cloudflare R2)", 1, 1000), ("Lecture des pièces et rapports", 1, 40000), ("WhatsApp et e-mail", 1, 5000),
+}
+
+
+def texte_hypotheses(agents: Any, clients: Any, pieces: Any) -> str:
+    """Phrase d'hypothèses rappelée en tête de page, écrite à partir des nombres (jamais saisie à la main)."""
+    morceaux = [f"{_fr(agents)} agent{'s' if _nombre(agents) > 1 else ''}"]
+    if _nombre(clients) > 0:
+        morceaux.append(f"{_fr(clients)} client{'s' if _nombre(clients) > 1 else ''}")
+    morceaux.append(f"environ {_fr(pieces)} pièces par mois")
+    return ", ".join(morceaux)
 
 
 def configuration_par_defaut() -> Dict[str, Any]:
-    """Chiffrage de départ : 3 agents, 60 clients, environ 3 000 pièces par mois (ordres de grandeur du 15/12/2026)."""
+    """Chiffrage de départ : 3 agents, 60 clients, environ 3 000 pièces par mois (ordres de grandeur du 15/12/2026).
+
+    Lot 128 : le matériel et le forfait Internet sont comptés PAR AGENT ; la lecture des pièces par l'IA et leur stockage
+    sont comptés POUR 1 000 PIÈCES par mois. Changer le nombre d'agents ou de pièces change donc les coûts.
+    """
     return {
         "id": IDENTIFIANT,
         "titre": "Missions de suivi sur le terrain — scan des pièces comptables et rapports automatiques",
-        "hypotheses": "3 agents, 60 clients, environ 3 000 pièces par mois",
+        "agents": AGENTS_DEPART, "clients": CLIENTS_DEPART, "pieces": PIECES_DEPART,
+        "hypotheses": texte_hypotheses(AGENTS_DEPART, CLIENTS_DEPART, PIECES_DEPART),
         "marge": 0.0,           # en pourcentage ; 0 = coût égal au prix de revient
         "mois": 12,             # durée retenue pour le coût global
         "lignes": [
-            _ligne("Matériel de terrain", "Scanner portable à chargeur, recto verso", 3, 300000, "unique"),
-            _ligne("Matériel de terrain", "Ordinateur portable (16 Go, SSD, Windows Pro)", 3, 450000, "unique"),
-            _ligne("Matériel de terrain", "Routeur 4G de poche", 3, 30000, "unique"),
-            _ligne("Matériel de terrain", "Batterie externe pour le portable", 3, 50000, "unique"),
-            _ligne("Matériel de terrain", "Sacoche renforcée, câbles, multiprise", 3, 25000, "unique"),
-            _ligne("Matériel de terrain", "Clé chiffrée de secours", 3, 20000, "unique"),
+            _ligne("Matériel de terrain", "Scanner portable à chargeur, recto verso", 1, 300000, "unique", "agent"),
+            _ligne("Matériel de terrain", "Ordinateur portable (16 Go, SSD, Windows Pro)", 1, 450000, "unique", "agent"),
+            _ligne("Matériel de terrain", "Routeur 4G de poche", 1, 30000, "unique", "agent"),
+            _ligne("Matériel de terrain", "Batterie externe pour le portable", 1, 50000, "unique", "agent"),
+            _ligne("Matériel de terrain", "Sacoche renforcée, câbles, multiprise", 1, 25000, "unique", "agent"),
+            _ligne("Matériel de terrain", "Clé chiffrée de secours", 1, 20000, "unique", "agent"),
             _ligne("Mise en service", "Formation des agents et imprévus", 1, 275000, "unique"),
-            _ligne("Connexion", "Forfait Internet mobile", 3, 15000, "mensuel"),
+            _ligne("Connexion", "Forfait Internet mobile", 1, 15000, "mensuel", "agent"),
             _ligne("Hébergement", "MongoDB Atlas (formule avec sauvegardes)", 1, 35000, "mensuel"),
             _ligne("Hébergement", "Render (serveur et traitement en arrière-plan)", 1, 18000, "mensuel"),
-            _ligne("Hébergement", "Stockage des pièces (Cloudflare R2)", 1, 1000, "mensuel"),
-            _ligne("Intelligence artificielle", "Lecture des pièces et rapports", 1, 40000, "mensuel"),
+            _ligne("Hébergement", "Stockage des pièces (Cloudflare R2)", 1, 400, "mensuel", "pieces"),
+            _ligne("Intelligence artificielle", "Lecture des pièces et rapports", 1, 13500, "mensuel", "pieces"),
             _ligne("Messagerie", "WhatsApp et e-mail", 1, 5000, "mensuel"),
         ],
     }
+
+
+def mettre_a_niveau(config: Dict[str, Any]) -> bool:
+    """Chiffrage enregistré AVANT le lot 128 (sans nombre d'agents) : le complète sur place. Renvoie True s'il a changé.
+
+    - lignes restées celles du lot 124 : remplacées par celles du lot 128 (par agent, par pièces) ; marge et durée gardées ;
+    - lignes déjà retouchées par le super admin : gardées telles quelles, en quantité « fixe » (à lui de choisir la base).
+    """
+    if "agents" in config:
+        return False
+    config.update({"agents": AGENTS_DEPART, "clients": CLIENTS_DEPART, "pieces": PIECES_DEPART})
+    actuelles = {(x.get("intitule"), x.get("quantite"), x.get("prix_revient")) for x in config.get("lignes") or []}
+    if actuelles == _LIGNES_LOT_124:
+        config["lignes"] = configuration_par_defaut()["lignes"]
+    else:
+        for x in config.get("lignes") or []:
+            x.setdefault("base", "fixe")
+    config["hypotheses"] = texte_hypotheses(config["agents"], config["clients"], config["pieces"])
+    return True
 
 
 # ───────────────────────── Fonctions pures (testées) ─────────────────────────
@@ -107,6 +166,10 @@ def calculer(config: Dict[str, Any]) -> Dict[str, Any]:
     """
     marge = float(_nombre(config.get("marge")))
     mois = max(1, int(_nombre(config.get("mois") or 12)))
+    # Lot 128 : facteur de chaque base — 1, nombre d'agents, ou pièces par mois / 1 000
+    agents = _nombre(config.get("agents") if config.get("agents") is not None else AGENTS_DEPART)
+    pieces = _nombre(config.get("pieces") if config.get("pieces") is not None else PIECES_DEPART)
+    facteurs = {"fixe": Decimal(1), "agent": agents, "pieces": pieces / Decimal(1000)}
     sections = []
     for periodicite in PERIODICITES:
         lignes = []
@@ -114,15 +177,17 @@ def calculer(config: Dict[str, Any]) -> Dict[str, Any]:
             if (brut.get("periodicite") or "unique") != periodicite:
                 continue
             c = cout(brut.get("prix_revient"), marge)
-            quantite = _nombre(brut.get("quantite"))
-            lignes.append({**brut, "cout": c, "total": _arrondi(quantite * c),
+            base = brut.get("base") if brut.get("base") in BASES else "fixe"
+            quantite = _nombre(brut.get("quantite")) * facteurs[base]          # quantité RETENUE
+            lignes.append({**brut, "base": base, "quantite_retenue": float(quantite.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)),
+                           "cout": c, "total": _arrondi(quantite * c),
                            "total_revient": _arrondi(quantite * _nombre(brut.get("prix_revient")))})
         lignes.sort(key=lambda x: (str(x.get("categorie") or "").lower(), str(x.get("intitule") or "").lower()))
         sections.append({"periodicite": periodicite, "titre": TITRES_PERIODICITE[periodicite], "lignes": lignes,
                          "total": sum(x["total"] for x in lignes), "total_revient": sum(x["total_revient"] for x in lignes)})
     initial, mensuel = sections[0], sections[1]
     return {
-        "marge": marge, "mois": mois, "sections": sections,
+        "marge": marge, "mois": mois, "agents": float(agents), "pieces": float(pieces), "sections": sections,
         "global": {
             "initial": initial["total"], "mensuel": mensuel["total"], "recurrent": mensuel["total"] * mois,
             "total": initial["total"] + mensuel["total"] * mois,
@@ -152,7 +217,7 @@ def page_html(config: Dict[str, Any], version: str = "interne", maintenant: Opti
     for s in r["sections"]:
         corps = "".join(
             f"<tr><td>{e(str(x.get('categorie') or ''))}</td><td>{e(str(x.get('intitule') or ''))}</td>"
-            f"<td class='n'>{_fr(x.get('quantite'))}</td>"
+            f"<td class='n'>{_fr(x['quantite_retenue'])}</td>"
             + (f"<td class='n'>{_fr(x.get('prix_revient'))}</td>" if interne else "")
             + (f"<td class='n'>{_fr(x['cout'])}</td>" if avec_cout else "")
             + f"<td class='n'>{_fr(x['total'])}</td></tr>"
@@ -189,7 +254,7 @@ def page_html(config: Dict[str, Any], version: str = "interne", maintenant: Opti
   @media print {{ button {{ display: none; }} body {{ margin: 0; }} tr {{ page-break-inside: avoid; }} }}
 </style></head><body>
 <h1>{e(str(config.get('titre') or 'Configurateur de coûts'))}</h1>
-<p class="note">Hypothèses : {e(str(config.get('hypotheses') or '—'))} · montants en FCFA · édité le {quand} (UTC)</p>
+<p class="note">Hypothèses : {e(texte_hypotheses(r['agents'], config.get('clients') or 0, r['pieces']))} · durée : {r['mois']} mois · montants en FCFA · édité le {quand} (UTC)</p>
 {marge}
 <button onclick="window.print()">Imprimer</button>
 {''.join(blocs)}
@@ -228,7 +293,20 @@ async def lire() -> Dict[str, Any]:
         config = configuration_par_defaut()
         await db.configurateur_couts.insert_one(dict(config))
         config.pop("_id", None)
+    elif mettre_a_niveau(config):
+        # Chiffrage d'avant le lot 128 : complété une seule fois, puis enregistré
+        await db.configurateur_couts.replace_one({"id": IDENTIFIANT}, dict(config), upsert=True)
+        config.pop("_id", None)
     return config
+
+
+def simuler(config: Dict[str, Any], agents: Optional[int], pieces: Optional[int], mois: Optional[int]) -> Dict[str, Any]:
+    """Copie du chiffrage avec les hypothèses essayées à l'écran (lot 128). Rien n'est enregistré."""
+    essai = dict(config)
+    for cle, valeur in (("agents", agents), ("pieces", pieces), ("mois", mois)):
+        if valeur is not None:
+            essai[cle] = valeur
+    return essai
 
 
 def _vue(config: Dict[str, Any]) -> Dict[str, Any]:
@@ -244,11 +322,12 @@ def _vue_consultation(config: Dict[str, Any]) -> Dict[str, Any]:
     calcul = calculer(config)
     sections = [{"periodicite": s["periodicite"], "titre": s["titre"], "total": s["total"],
                  "lignes": [{"id": x.get("id"), "categorie": x.get("categorie"), "intitule": x.get("intitule"),
-                             "quantite": x.get("quantite"), "total": x["total"]} for x in s["lignes"]]}
+                             "quantite": x["quantite_retenue"], "total": x["total"]} for x in s["lignes"]]}
                 for s in calcul["sections"]]
     cumul = {k: calcul["global"][k] for k in ("initial", "mensuel", "recurrent", "total")}
     return {"acces": "consultation",
-            "configuration": {"titre": config.get("titre"), "hypotheses": config.get("hypotheses") or "", "mois": calcul["mois"]},
+            # Lot 128 : durée, agents et pièces — les trois réglages que le DG peut essayer
+            "configuration": {"titre": config.get("titre"), "mois": calcul["mois"], "agents": int(calcul["agents"]), "pieces": int(calcul["pieces"])},
             "calcul": {"mois": calcul["mois"], "sections": sections, "global": cumul}, "categories": []}
 
 
@@ -261,22 +340,28 @@ class LigneCorps(BaseModel):
     quantite: float = Field(ge=0, le=1_000_000)
     prix_revient: float = Field(ge=0, le=10_000_000_000)
     periodicite: str = "unique"
+    base: str = "fixe"
 
 
 class ConfigurationCorps(BaseModel):
     titre: str = Field(min_length=1, max_length=200)
-    hypotheses: str = Field(default="", max_length=300)
+    agents: int = Field(default=AGENTS_DEPART, ge=1, le=AGENTS_MAX)
+    clients: int = Field(default=CLIENTS_DEPART, ge=0, le=1_000_000)
+    pieces: int = Field(default=PIECES_DEPART, ge=0, le=PIECES_MAX)
     marge: float = Field(ge=0, le=1000)
     mois: int = Field(ge=1, le=120)
     lignes: List[LigneCorps] = Field(max_length=LIGNES_MAX)
 
 
 @router.get("")
-async def obtenir(vue: str = "", user: dict = Depends(require_lecture)):
-    """`?vue=consultation` (lot 127) : le super admin reçoit la même vue que le DG (écran du portail)."""
+async def obtenir(vue: str = "", agents: Optional[int] = Query(default=None, ge=1, le=AGENTS_MAX),
+                  pieces: Optional[int] = Query(default=None, ge=0, le=PIECES_MAX),
+                  mois: Optional[int] = Query(default=None, ge=1, le=120), user: dict = Depends(require_lecture)):
+    """`?vue=consultation` (lot 127) : le super admin reçoit la même vue que le DG (écran du portail).
+    `?agents=&pieces=&mois=` (lot 128) : simulation de la consultation, recalculée ici et jamais enregistrée."""
     config = await lire()
     complet = niveau_acces(user) == "complet" and vue != "consultation"
-    return _vue(config) if complet else _vue_consultation(config)
+    return _vue(config) if complet else _vue_consultation(simuler(config, agents, pieces, mois))
 
 
 @router.put("")
@@ -285,9 +370,12 @@ async def enregistrer(payload: ConfigurationCorps, user: dict = Depends(require_
     for ligne in payload.lignes:
         if ligne.periodicite not in PERIODICITES:
             raise HTTPException(status_code=422, detail="Périodicité attendue : unique ou mensuel")
+        if ligne.base not in BASES:
+            raise HTTPException(status_code=422, detail="Quantité comptée : fixe, agent ou pieces")
         lignes.append({"id": ligne.id or uuid.uuid4().hex[:12], "categorie": ligne.categorie.strip(), "intitule": ligne.intitule.strip(),
-                       "quantite": ligne.quantite, "prix_revient": ligne.prix_revient, "periodicite": ligne.periodicite})
-    config = {"id": IDENTIFIANT, "titre": payload.titre.strip(), "hypotheses": payload.hypotheses.strip(), "marge": payload.marge,
+                       "quantite": ligne.quantite, "prix_revient": ligne.prix_revient, "periodicite": ligne.periodicite, "base": ligne.base})
+    config = {"id": IDENTIFIANT, "titre": payload.titre.strip(), "agents": payload.agents, "clients": payload.clients, "pieces": payload.pieces,
+              "hypotheses": texte_hypotheses(payload.agents, payload.clients, payload.pieces), "marge": payload.marge,
               "mois": payload.mois, "lignes": lignes, "modifie_le": datetime.now(timezone.utc).isoformat(),
               "modifie_par": user.get("email") or user.get("id")}
     await db.configurateur_couts.replace_one({"id": IDENTIFIANT}, dict(config), upsert=True)
@@ -303,7 +391,9 @@ async def reinitialiser(user: dict = Depends(require_admin_portail)):
 
 
 @router.get("/page")
-async def page(version: str = "interne", user: dict = Depends(require_lecture)):
+async def page(version: str = "interne", agents: Optional[int] = Query(default=None, ge=1, le=AGENTS_MAX),
+               pieces: Optional[int] = Query(default=None, ge=0, le=PIECES_MAX),
+               mois: Optional[int] = Query(default=None, ge=1, le=120), user: dict = Depends(require_lecture)):
     """Page HTML à imprimer : jamais gardée en cache, type non deviné, isolée (bac à sable) ; « allow-modals » permet le bouton Imprimer."""
     if version not in ("interne", "client", "total"):
         raise HTTPException(status_code=422, detail="Version attendue : interne, client ou total")
@@ -312,7 +402,11 @@ async def page(version: str = "interne", user: dict = Depends(require_lecture)):
         raise HTTPException(status_code=403, detail="Version interne réservée à l'administrateur du portail")
     # Lot 126 : la page du DG ne porte que le prix total de chaque ligne (pas de coût unitaire)
     rendu = version if niveau_acces(user) == "complet" else "total"
-    return Response(content=page_html(await lire(), rendu), media_type="text/html; charset=utf-8", headers={
+    config = await lire()
+    # Lot 128 : la page de consultation imprime les hypothèses essayées à l'écran (simulation, rien n'est enregistré)
+    if rendu == "total":
+        config = simuler(config, agents, pieces, mois)
+    return Response(content=page_html(config, rendu), media_type="text/html; charset=utf-8", headers={
         "Content-Disposition": f'inline; filename="albarka-configurateur-couts-{version}.html"',
         "X-Content-Type-Options": "nosniff", "Cache-Control": "private, no-store",
         "Content-Security-Policy": "sandbox allow-scripts allow-modals; default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'",

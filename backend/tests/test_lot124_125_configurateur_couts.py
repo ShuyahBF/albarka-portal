@@ -62,9 +62,9 @@ def test_formule_du_proprietaire():
 def test_chiffrage_de_depart_retrouve_l_evaluation_du_15_12_2026():
     r = cc.calculer(cc.configuration_par_defaut())
     assert [s["periodicite"] for s in r["sections"]] == ["unique", "mensuel"]
-    assert r["global"] == {"initial": 2_900_000, "mensuel": 144_000, "recurrent": 1_728_000, "total": 4_628_000, "total_revient": 4_628_000}
+    assert r["global"] == {"initial": 2_900_000, "mensuel": 144_700, "recurrent": 1_736_400, "total": 4_636_400, "total_revient": 4_636_400}
     hebergement = [x for x in r["sections"][1]["lignes"] if x["categorie"] == "Hébergement"]
-    assert len(hebergement) == 3 and sum(x["total"] for x in hebergement) == 54_000      # l'hébergement est une catégorie réglable
+    assert len(hebergement) == 3 and sum(x["total"] for x in hebergement) == 54_200      # l'hébergement est une catégorie réglable
 
 
 def test_marge_appliquee_a_chaque_ligne_et_total_par_quantite():
@@ -92,6 +92,38 @@ def test_page_client_sans_prix_de_revient_ni_marge():
     assert "15/12/2026 11:30" in client and "window.print()" in client
 
 
+def test_lot128_quantites_par_agent_et_par_pieces():
+    """Lot 128 : changer le nombre d'agents ou de pièces change les coûts des lignes comptées par agent ou par pièces."""
+    depart = cc.configuration_par_defaut()
+    assert depart["hypotheses"] == "3 agents, 60 clients, environ 3 000 pièces par mois"
+    r5 = cc.calculer({**depart, "agents": 5})
+    scanner = next(x for x in r5["sections"][0]["lignes"] if "Scanner" in x["intitule"])
+    assert (scanner["quantite_retenue"], scanner["total"]) == (5, 1_500_000)
+    # Matériel : 875 000 par agent ; formation : fixe. Forfait Internet : 15 000 par agent et par mois.
+    assert r5["global"]["initial"] == 5 * 875_000 + 275_000 and r5["global"]["mensuel"] == 144_700 + 2 * 15_000
+    # 6 000 pièces : lecture par l'IA et stockage doublent (13 500 et 400 pour 1 000 pièces), le reste ne bouge pas
+    r6 = cc.calculer({**depart, "pieces": 6000})
+    assert r6["global"]["mensuel"] == 144_700 + 3 * (13_500 + 400) and r6["global"]["initial"] == 2_900_000
+    ia = next(x for x in r6["sections"][1]["lignes"] if x["categorie"] == "Intelligence artificielle")
+    assert (ia["quantite_retenue"], ia["total"]) == (6, 81_000)
+    # 1 500 pièces : quantité retenue 1,5 ; une base inconnue compte comme « fixe »
+    assert cc.calculer({"agents": 4, "pieces": 1500, "lignes": [
+        {"intitule": "IA", "quantite": 1, "prix_revient": 1000, "periodicite": "mensuel", "base": "pieces"},
+        {"intitule": "X", "quantite": 2, "prix_revient": 10, "periodicite": "mensuel", "base": "autre"}]})["global"]["mensuel"] == 1500 + 20
+    assert cc.texte_hypotheses(1, 0, 500) == "1 agent, environ 500 pièces par mois"
+
+
+def test_lot128_mise_a_niveau_d_un_chiffrage_d_avant():
+    """Un chiffrage resté celui du lot 124 passe aux quantités par agent ; un chiffrage retouché garde ses lignes (fixes)."""
+    ancien = {"id": "missions_terrain", "marge": 15, "mois": 24, "hypotheses": "texte libre",
+              "lignes": [{"intitule": i, "quantite": q, "prix_revient": p, "periodicite": "unique"} for i, q, p in cc._LIGNES_LOT_124]}
+    assert cc.mettre_a_niveau(ancien) and (ancien["marge"], ancien["mois"], ancien["agents"]) == (15, 24, 3)
+    assert {x["base"] for x in ancien["lignes"]} == {"fixe", "agent", "pieces"}
+    assert not cc.mettre_a_niveau(ancien)                    # une seule fois
+    retouche = {"marge": 0, "lignes": [{"intitule": "Ma ligne", "quantite": 2, "prix_revient": 500, "periodicite": "unique"}]}
+    assert cc.mettre_a_niveau(retouche) and retouche["lignes"][0]["base"] == "fixe" and retouche["lignes"][0]["quantite"] == 2
+
+
 # ───────────────────────── Routes ─────────────────────────
 
 @pytest.mark.parametrize("qui,code", [("", 401), ("client", 403), ("sup", 403), ("direction", 403), ("admin", 200)])
@@ -114,7 +146,7 @@ def test_le_dg_consulte_sans_prix_de_revient_ni_marge(env):
     r = env.get(BASE, headers=DG)
     assert r.status_code == 200
     vue = r.json()
-    assert vue["acces"] == "consultation" and vue["calcul"]["global"]["total"] == 5_785_000      # 4 628 000 × 1,25
+    assert vue["acces"] == "consultation" and vue["calcul"]["global"]["total"] == 5_795_500      # 4 636 400 × 1,25
     scanner = next(x for s in vue["calcul"]["sections"] for x in s["lignes"] if "Scanner" in x["intitule"])
     assert scanner["total"] == 1_125_000 and "cout" not in scanner          # lot 126 : prix total seulement
     # Aucune trace du prix de revient ni de la marge dans la réponse entière
@@ -133,6 +165,17 @@ def test_le_dg_consulte_sans_prix_de_revient_ni_marge(env):
     assert env.get(f"{BASE}?vue=consultation", headers=ADMIN).json() == vue
     assert env.get(f"{BASE}/page?version=total", headers=ADMIN).text.split("édité le")[1][20:] == client.text.split("édité le")[1][20:]
     assert env.get(BASE, headers=ADMIN).json()["acces"] == "complet"                 # Paramétrage : vue complète
+    # Lot 128 : le DG essaie 5 agents, 6 000 pièces et 24 mois — recalculé par le serveur, rien n'est enregistré
+    essai = env.get(f"{BASE}?agents=5&pieces=6000&mois=24", headers=DG)
+    assert essai.status_code == 200 and "prix_revient" not in essai.text and "marge" not in essai.text and '"cout"' not in essai.text
+    e = essai.json()
+    assert e["configuration"] == {"titre": vue["configuration"]["titre"], "mois": 24, "agents": 5, "pieces": 6000}
+    mensuel = round((45_000 + 2 * 15_000 + 35_000 + 18_000 + 2 * (1_200 + 40_500) + 5_000) * 1.25)
+    assert e["calcul"]["global"]["mensuel"] == mensuel and e["calcul"]["global"]["total"] == round((5 * 875_000 + 275_000) * 1.25) + 24 * mensuel
+    assert env.get(BASE, headers=DG).json() == vue                                    # l'essai n'a rien enregistré
+    imprime = env.get(f"{BASE}/page?version=client&agents=5&pieces=6000&mois=24", headers=DG).text
+    assert "5 agents, 60 clients, environ 6 000 pièces par mois" in imprime and "durée : 24 mois" in imprime
+    assert env.get(f"{BASE}?agents=0", headers=DG).status_code == 422 and env.get(f"{BASE}?mois=500", headers=DG).status_code == 422
     # Aucune écriture
     assert env.post(f"{BASE}/reinitialiser", headers=DG).status_code == 403
     assert env.put(BASE, headers=DG, json={"titre": "x", "marge": 0, "mois": 12, "lignes": []}).status_code == 403
@@ -140,7 +183,7 @@ def test_le_dg_consulte_sans_prix_de_revient_ni_marge(env):
 
 def test_premiere_lecture_puis_enregistrement_et_retour_au_depart(env):
     depart = env.get(BASE, headers=ADMIN).json()
-    assert depart["calcul"]["global"]["total"] == 4_628_000 and "Hébergement" in depart["categories"]
+    assert depart["calcul"]["global"]["total"] == 4_636_400 and "Hébergement" in depart["categories"]
 
     # Le propriétaire règle la marge, change un prix d'hébergement et ajoute une ligne
     config = depart["configuration"]
@@ -159,7 +202,7 @@ def test_premiere_lecture_puis_enregistrement_et_retour_au_depart(env):
     assert "&" not in env.get(f"{BASE}/page?version=client", headers=ADMIN).headers["content-security-policy"].split(";")[0] \
         and "allow-modals" in env.get(f"{BASE}/page?version=client", headers=ADMIN).headers["content-security-policy"]
 
-    assert env.post(f"{BASE}/reinitialiser", headers=ADMIN).json()["calcul"]["global"]["total"] == 4_628_000
+    assert env.post(f"{BASE}/reinitialiser", headers=ADMIN).json()["calcul"]["global"]["total"] == 4_636_400
 
 
 @pytest.mark.parametrize("modif", [{"marge": -1}, {"mois": 0}, {"titre": ""},

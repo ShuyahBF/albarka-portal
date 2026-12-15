@@ -29,3 +29,16 @@ test("saisie et affichage des nombres", () => {
   expect(categories([{ categorie: " Hébergement " }, { categorie: "hébergement" }, { categorie: "Connexion" }, { categorie: "" }]))
     .toEqual(["Connexion", "Hébergement", "hébergement"]);
 });
+
+test("lot 128 — quantités par agent et pour 1 000 pièces", () => {
+  const { calculer: calc, facteur: f } = require("./configurateurCouts");
+  const r = calc({ marge: 0, mois: 12, agents: 5, pieces: 6000, lignes: [
+    { id: "a", categorie: "M", intitule: "Scanner", quantite: 1, prix_revient: 300000, periodicite: "unique", base: "agent" },
+    { id: "b", categorie: "IA", intitule: "Lecture", quantite: 1, prix_revient: 13500, periodicite: "mensuel", base: "pieces" },
+    { id: "c", categorie: "H", intitule: "Render", quantite: 1, prix_revient: 18000, periodicite: "mensuel" },
+  ] });
+  expect(r.sections[0].lignes[0].quantite_retenue).toBe(5);
+  expect(r.global.initial).toBe(1500000);
+  expect(r.global.mensuel).toBe(81000 + 18000);
+  expect(f("autre", 5, 6000)).toBe(1);
+});
