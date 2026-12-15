@@ -51,12 +51,12 @@ test("les lignes s'affichent avec leurs totaux, et la marge recalcule le coût",
   act(() => racine.unmount());
 });
 
-test("lot 125 — le DG consulte : coûts et totaux du serveur, ni prix de revient, ni marge, ni saisie", async () => {
+test("lots 125 et 126 — le DG consulte : prix total de chaque ligne, ni prix de revient, ni marge, ni saisie", async () => {
   // Réponse du serveur pour le DG : montants déjà calculés, sans prix de revient ni marge
   mockGet.mockResolvedValue({ data: { acces: "consultation", configuration: { titre: "Essai", hypotheses: "3 agents", mois: 12 },
     calcul: { mois: 12, global: { initial: 1125000, mensuel: 22500, recurrent: 270000, total: 1395000 }, sections: [
-      { periodicite: "unique", titre: "Investissement initial", total: 1125000, lignes: [{ id: "a", categorie: "Matériel de terrain", intitule: "Scanner", quantite: 3, cout: 375000, total: 1125000 }] },
-      { periodicite: "mensuel", titre: "Coûts récurrents, par mois", total: 22500, lignes: [{ id: "b", categorie: "Hébergement", intitule: "Render", quantite: 1, cout: 22500, total: 22500 }] },
+      { periodicite: "unique", titre: "Investissement initial", total: 1125000, lignes: [{ id: "a", categorie: "Matériel de terrain", intitule: "Scanner", quantite: 3, total: 1125000 }] },
+      { periodicite: "mensuel", titre: "Coûts récurrents, par mois", total: 22500, lignes: [{ id: "b", categorie: "Hébergement", intitule: "Render", quantite: 1, total: 22500 }] },
     ] } } });
   const conteneur = document.createElement("div"); document.body.appendChild(conteneur);
   const racine = createRoot(conteneur);
@@ -64,7 +64,9 @@ test("lot 125 — le DG consulte : coûts et totaux du serveur, ni prix de revie
   await act(() => new Promise((r) => setTimeout(r, 30)));
   const texte = conteneur.textContent.replace(/[\u202f\u00a0]/g, " ");
   expect(texte).toContain("Scanner");
-  expect(texte).toContain("375 000");
+  expect(texte).toContain("Prix total");
+  expect(texte).toContain("1 125 000");
+  expect(conteneur.querySelectorAll('[data-testid="configurateur-tableau-unique"] thead th').length).toBe(4);   // catégorie, intitulé, quantité, prix total
   expect(texte).toContain("1 395 000");
   // Rien de la partie interne
   expect(texte).not.toContain("Prix de revient");

@@ -14,8 +14,8 @@ Le TOTAL d'une ligne = quantité × coût. Une ligne est « unique » (investiss
 
 DROITS (lot 125, demande du propriétaire du 15/12/2026 : « visible que du super admin et du DG ») :
   - compte administrateur du portail (super admin) : accès COMPLET (saisie, marge, prix de revient, deux impressions) ;
-  - DG du cabinet : CONSULTATION seulement — coûts et totaux, impression « version client » ; le serveur ne lui envoie
-    NI le prix de revient NI la marge (ils sont retirés de la réponse, pas seulement masqués à l'écran) ;
+  - DG du cabinet : CONSULTATION seulement — il ne voit que le PRIX TOTAL de chaque ligne et les totaux (lot 126), à
+    l'écran comme à l'impression ; le serveur ne lui envoie NI le prix de revient, NI la marge, NI le coût unitaire (ils sont retirés de la réponse, pas seulement masqués à l'écran) ;
   - tout autre compte (superviseur, direction, personnel, client) : refusé.
 La page à imprimer « version client » ne montre ni le prix de revient ni la marge.
 
@@ -138,8 +138,11 @@ def _fr(nombre: Any) -> str:
 
 
 def page_html(config: Dict[str, Any], version: str = "interne", maintenant: Optional[datetime] = None) -> str:
-    """Page autonome à imprimer. « interne » : prix de revient et marge visibles ; « client » : coût seulement."""
-    interne = version != "client"
+    """Page autonome à imprimer. « interne » : prix de revient et marge visibles ; « client » : coût et total ;
+    « total » (DG, lot 126) : seulement le prix total de chaque ligne."""
+    interne = version == "interne"
+    avec_cout = version != "total"          # colonne « Coût » (unitaire) : absente de la page du DG
+    colonnes = 4 + int(interne) + int(avec_cout)
     r = calculer(config)
     e = html.escape
     quand = (maintenant or datetime.now(timezone.utc)).strftime("%d/%m/%Y %H:%M")
@@ -149,13 +152,15 @@ def page_html(config: Dict[str, Any], version: str = "interne", maintenant: Opti
             f"<tr><td>{e(str(x.get('categorie') or ''))}</td><td>{e(str(x.get('intitule') or ''))}</td>"
             f"<td class='n'>{_fr(x.get('quantite'))}</td>"
             + (f"<td class='n'>{_fr(x.get('prix_revient'))}</td>" if interne else "")
-            + f"<td class='n'>{_fr(x['cout'])}</td><td class='n'>{_fr(x['total'])}</td></tr>"
-            for x in s["lignes"]) or f"<tr><td colspan='{6 if interne else 5}' class='vide'>Aucune ligne</td></tr>"
+            + (f"<td class='n'>{_fr(x['cout'])}</td>" if avec_cout else "")
+            + f"<td class='n'>{_fr(x['total'])}</td></tr>"
+            for x in s["lignes"]) or f"<tr><td colspan='{colonnes}' class='vide'>Aucune ligne</td></tr>"
         blocs.append(
             f"<h2>{e(s['titre'])}</h2><table><thead><tr><th>Catégorie</th><th>Intitulé</th><th class='n'>Quantité</th>"
             + ("<th class='n'>Prix de revient</th>" if interne else "")
-            + "<th class='n'>Coût</th><th class='n'>Total</th></tr></thead>"
-            f"<tbody>{corps}</tbody><tfoot><tr><td colspan='{5 if interne else 4}'>Total — {e(s['titre'].lower())}</td>"
+            + ("<th class='n'>Coût</th>" if avec_cout else "")
+            + "<th class='n'>Prix total</th></tr></thead>"
+            f"<tbody>{corps}</tbody><tfoot><tr><td colspan='{colonnes - 1}'>Total — {e(s['titre'].lower())}</td>"
             f"<td class='n'>{_fr(s['total'])}</td></tr></tfoot></table>")
     g = r["global"]
     blocs.append(
@@ -232,12 +237,12 @@ def _vue(config: Dict[str, Any]) -> Dict[str, Any]:
 
 
 def _vue_consultation(config: Dict[str, Any]) -> Dict[str, Any]:
-    """Ce que reçoit le DG : coûts et totaux seulement. Le prix de revient, la marge et les sommes au prix de revient
-    sont RETIRÉS ici, côté serveur : ils ne quittent jamais le serveur pour ce compte."""
+    """Ce que reçoit le DG : le prix total de chaque ligne et les totaux. Le prix de revient, la marge, le coût unitaire
+    et les sommes au prix de revient sont RETIRÉS ici, côté serveur : ils ne quittent jamais le serveur pour ce compte."""
     calcul = calculer(config)
     sections = [{"periodicite": s["periodicite"], "titre": s["titre"], "total": s["total"],
                  "lignes": [{"id": x.get("id"), "categorie": x.get("categorie"), "intitule": x.get("intitule"),
-                             "quantite": x.get("quantite"), "cout": x["cout"], "total": x["total"]} for x in s["lignes"]]}
+                             "quantite": x.get("quantite"), "total": x["total"]} for x in s["lignes"]]}
                 for s in calcul["sections"]]
     cumul = {k: calcul["global"][k] for k in ("initial", "mensuel", "recurrent", "total")}
     return {"acces": "consultation",
@@ -301,7 +306,9 @@ async def page(version: str = "interne", user: dict = Depends(require_lecture)):
     # Le DG n'imprime que la version client : la version interne porte le prix de revient et la marge
     if version == "interne" and niveau_acces(user) != "complet":
         raise HTTPException(status_code=403, detail="Version interne réservée à l'administrateur du portail")
-    return Response(content=page_html(await lire(), version), media_type="text/html; charset=utf-8", headers={
+    # Lot 126 : la page du DG ne porte que le prix total de chaque ligne (pas de coût unitaire)
+    rendu = version if niveau_acces(user) == "complet" else "total"
+    return Response(content=page_html(await lire(), rendu), media_type="text/html; charset=utf-8", headers={
         "Content-Disposition": f'inline; filename="albarka-configurateur-couts-{version}.html"',
         "X-Content-Type-Options": "nosniff", "Cache-Control": "private, no-store",
         "Content-Security-Policy": "sandbox allow-scripts allow-modals; default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'",

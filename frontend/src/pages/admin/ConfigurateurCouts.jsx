@@ -1,6 +1,6 @@
 /*
-  Lot 124 — « Configurateur de coûts » des missions de suivi sur le terrain (lot 125 : super admin = accès complet ; DG = consultation,
-  sans prix de revient ni marge, que le serveur ne lui envoie pas ; personne d'autre).
+  Lot 124 — « Configurateur de coûts » des missions de suivi sur le terrain (lot 125 : super admin = accès complet ; DG = consultation du prix total de chaque ligne
+  (lot 126), sans prix de revient, ni marge, ni coût unitaire, que le serveur ne lui envoie pas ; personne d'autre).
   Rubriques d'une ligne : catégorie, intitulé, quantité, prix de revient, coût.  Coût = Prix de revient × (1 + marge / 100).
   Deux tableaux (investissement initial, coûts récurrents par mois) et le coût global ; tout se recalcule à l'écran dès
   qu'on change la marge ou une ligne, puis « Enregistrer » garde le chiffrage. Impression : page HTML du serveur
@@ -111,7 +111,7 @@ export default function ConfigurateurCouts() {
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h1 className="text-2xl font-semibold flex items-center gap-2"><Calculator className="w-6 h-6 text-[#0F6B4A]" /> Configurateur de coûts</h1>
-          <p className="text-sm text-muted-foreground mt-1 max-w-3xl">{config.titre}. {complet ? "Coût = Prix de revient × (1 + marge / 100) ; total" : "Total"} d'une ligne = quantité × coût. Montants en FCFA.{!complet && config.hypotheses ? ` Hypothèses : ${config.hypotheses}.` : ""}</p>
+          <p className="text-sm text-muted-foreground mt-1 max-w-3xl">{config.titre}. {complet ? "Coût = Prix de revient × (1 + marge / 100) ; total d'une ligne = quantité × coût. " : ""}Montants en FCFA.{!complet && config.hypotheses ? ` Hypothèses : ${config.hypotheses}.` : ""}</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           {modifie && <span className="text-xs font-semibold text-orange-700" data-testid="configurateur-modifie">Modifié, non enregistré</span>}
@@ -157,8 +157,8 @@ export default function ConfigurateurCouts() {
                   <th className="p-3">Intitulé</th>
                   <th className="p-3 text-right">Quantité</th>
                   {complet && <th className="p-3 text-right text-sky-800">Prix de revient</th>}
-                  <th className="p-3 text-right text-emerald-800">Coût</th>
-                  <th className="p-3 text-right">Total</th>
+                  {complet && <th className="p-3 text-right text-emerald-800">Coût</th>}
+                  <th className="p-3 text-right">{complet ? "Total" : "Prix total"}</th>
                   {complet && <th className="p-3 text-right">Actions</th>}
                 </tr>
               </thead>
@@ -169,7 +169,7 @@ export default function ConfigurateurCouts() {
                     <td className="p-3 font-medium">{l.intitule}</td>
                     <td className="p-3 text-right tabular-nums">{fr(l.quantite)}</td>
                     {complet && <td className="p-3 text-right tabular-nums text-sky-800">{fr(l.prix_revient)}</td>}
-                    <td className="p-3 text-right tabular-nums text-emerald-800">{fr(l.cout)}</td>
+                    {complet && <td className="p-3 text-right tabular-nums text-emerald-800">{fr(l.cout)}</td>}
                     <td className="p-3 text-right tabular-nums font-semibold">{fr(l.total)}</td>
                     {complet && (
                     <td className="p-3 text-right whitespace-nowrap">
@@ -179,11 +179,11 @@ export default function ConfigurateurCouts() {
                     )}
                   </tr>
                 ))}
-                {s.lignes.length === 0 && <tr><td colSpan={complet ? 7 : 5} className="p-4 text-center text-muted-foreground">Aucune ligne dans cette section.</td></tr>}
+                {s.lignes.length === 0 && <tr><td colSpan={complet ? 7 : 4} className="p-4 text-center text-muted-foreground">Aucune ligne dans cette section.</td></tr>}
               </tbody>
               <tfoot>
                 <tr className="bg-orange-50 font-semibold">
-                  <td className="p-3" colSpan={complet ? 5 : 4}>Total — {s.titre.toLowerCase()}</td>
+                  <td className="p-3" colSpan={complet ? 5 : 3}>Total — {s.titre.toLowerCase()}</td>
                   <td className="p-3 text-right tabular-nums" data-testid={`configurateur-total-${s.periodicite}`}>{fr(s.total)}</td>
                   {complet && <td className="p-3" />}
                 </tr>

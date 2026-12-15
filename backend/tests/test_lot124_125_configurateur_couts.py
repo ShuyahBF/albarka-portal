@@ -116,12 +116,17 @@ def test_le_dg_consulte_sans_prix_de_revient_ni_marge(env):
     vue = r.json()
     assert vue["acces"] == "consultation" and vue["calcul"]["global"]["total"] == 5_785_000      # 4 628 000 × 1,25
     scanner = next(x for s in vue["calcul"]["sections"] for x in s["lignes"] if "Scanner" in x["intitule"])
-    assert scanner["cout"] == 375_000 and scanner["total"] == 1_125_000
+    assert scanner["total"] == 1_125_000 and "cout" not in scanner          # lot 126 : prix total seulement
     # Aucune trace du prix de revient ni de la marge dans la réponse entière
-    assert "prix_revient" not in r.text and "total_revient" not in r.text and "marge" not in r.text
+    assert "prix_revient" not in r.text and "total_revient" not in r.text and "marge" not in r.text and '"cout"' not in r.text
     # Impression : version client seulement
     client = env.get(f"{BASE}/page?version=client", headers=DG)
     assert client.status_code == 200 and "Prix de revient" not in client.text and "marge" not in client.text.lower()
+    # Lot 126 : sur la page du DG, ni colonne « Coût » ni coût unitaire (375 000) ; seulement le prix total (1 125 000)
+    assert "<th class='n'>Coût</th>" not in client.text and "375 000" not in client.text
+    assert "Prix total" in client.text and "1 125 000" in client.text
+    # Le super admin, lui, garde la colonne « Coût » sur sa version client
+    assert "<th class='n'>Coût</th>" in env.get(f"{BASE}/page?version=client", headers=ADMIN).text
     assert env.get(f"{BASE}/page", headers=DG).status_code == 403
     assert env.get(f"{BASE}/page?version=interne", headers=DG).status_code == 403
     # Aucune écriture
