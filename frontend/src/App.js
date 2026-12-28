@@ -8,6 +8,8 @@ import AdminTraitement from "@/pages/admin/AdminTraitement";   // lot 18 : menu 
 import ProtectedRoute from "@/components/ProtectedRoute";
 import PortalLayout from "@/components/PortalLayout";
 import NouvelleVersionBandeau from "@/components/NouvelleVersionBandeau";   // lot 63 : « nouvelle version disponible »
+import BandeauVoirEnTantQue from "@/components/BandeauVoirEnTantQue";   // lot 139
+import AdminVisas from "@/pages/admin/AdminVisas";   // lot 139
 
 // Public
 import Home from "@/pages/public/Home";
@@ -99,6 +101,7 @@ function App() {
       <BrowserRouter>
         <Toaster richColors position="top-right" />
         <NouvelleVersionBandeau />
+        <BandeauVoirEnTantQue />
         <Routes>
           {/* Public */}
           <Route path="/" element={<RootRedirect />} />
@@ -147,6 +150,8 @@ function App() {
           {/* Admin */}
           <Route path="/admin" element={<ProtectedRoute staffOnly><PortalLayout admin /></ProtectedRoute>}>
             <Route index element={<AdminDashboard />} />
+            <Route path="visas" element={<AdminVisas />} />
+            <Route path="mes-visas" element={<AdminVisas mes />} />
             <Route path="clients" element={<AdminClients />} />
             <Route path="clients/:id" element={<AdminClientDetail />} />
             <Route path="contacts" element={<AdminContacts />} />

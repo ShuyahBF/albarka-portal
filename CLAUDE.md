@@ -120,3 +120,9 @@
 - Mise en œuvre globale, une seule fois par plateforme : web = feuille de style générale (onglet actif = `aria-selected="true"` ou `data-state="active"` sur `role="tab"`) ;
   WinForms = dessin de l'onglet par le programme (modèle : Loois `FormControleVentes.StyliserOnglets`, 14/12/2026). Modèle web : ALBARKA `frontend/src/index.css` (lot 134).
 - Tout écran créé ou retouché applique la règle ; les écrans existants suivent lot par lot.
+
+## Voir en tant que, clients affectés, visas du DG, résumé du client (lot 139, 28/12/2026)
+- Règles centralisées dans `backend/albarka_suivi.py` (la base `db` est enveloppée : toute nouvelle collection ou route les subit sans rien ajouter) ; routes dans `albarka_suivi_routes.py`.
+- Collaborateur « suivi » (`users.suivi_restreint` + `clients_suivis`) : ne voit que ses clients ; ce qu'il CRÉE (collections `LIVRABLES`) reste caché au client jusqu'au visa ; ses modifications sont listées au visa (un refus masque l'élément) ; ni suppression ni envoi au client avant visa. Direction, DG, administrateur et superviseur ne sont jamais limités.
+- « Voir en tant que » : DG et super-admin, 30 minutes, lecture seule au départ, journal `sessions_voir`.
+- Toute nouvelle collection remise au client est ajoutée à `LIVRABLES`. Test : `tests/test_lot139_suivi.py`.

@@ -1,5 +1,5 @@
 import React, { createContext, useCallback, useContext, useEffect, useState } from "react";
-import { apiClient } from "@/lib/api";
+import { apiClient, jetonCourant } from "@/lib/api";
 import { getDeviceId, getAccessCode, clearAccessCode } from "@/lib/device";
 
 const AuthContext = createContext(null);
@@ -9,7 +9,7 @@ export function AuthProvider({ children }) {
   const [loading, setLoading] = useState(true);
 
   const fetchMe = useCallback(async () => {
-    const token = localStorage.getItem("albarka_token");
+    const token = jetonCourant();
     if (!token) {
       setUser(null);
       setLoading(false);

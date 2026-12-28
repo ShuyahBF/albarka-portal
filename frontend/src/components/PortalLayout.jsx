@@ -108,6 +108,9 @@ const STAFF_MENU = [
   // sur « Personnels ») ni le Caissier seul (il arrive sur la Caisse).
   { to: "/admin", label: "Tableau de bord", icon: LayoutDashboard, end: true,
     roles: ["superviseur", "direction", "secretariat", "fiscaliste", "comptable", "aide_comptable", "rh"] },
+  // Lot 139 : visas du DG et suivi par le collaborateur de ses propres traitements
+  { to: "/admin/visas", label: "Visas", icon: ClipboardCheck, dgOuSuper: true, badgeKey: "visas_en_attente", depuis: "2026-12-28" },
+  { to: "/admin/mes-visas", label: "Mes Visas", icon: ClipboardCheck, suiviSeul: true, depuis: "2026-12-28" },
   { to: "/admin/clients", label: "Clients", icon: Users,
     roles: ["superviseur", "direction", "administrateur", "secretariat"] },
   // Lot 78 : « Contrats clients » juste sous « Clients »
@@ -271,7 +274,7 @@ export default function PortalLayout({ admin = false }) {
     apiClient.get("/me/services-web/acces").then(({ data }) => setAccesServicesWeb(!!data.consultation)).catch(() => {});
   }, [admin]);
   const links = admin
-    ? STAFF_MENU.filter((l) => (l.servicesWeb ? (roles.includes("dg") || accesServicesWeb) : allowedFor(l, roles, user?.email)) || (canIssueTokens && l.to === "/admin/staff"))
+    ? STAFF_MENU.filter((l) => (l.suiviSeul ? !!user?.suivi_restreint : l.servicesWeb ? (roles.includes("dg") || accesServicesWeb) : allowedFor(l, roles, user?.email)) || (canIssueTokens && l.to === "/admin/staff"))
     // Espace client : seuls les modules ouverts par le cabinet (aucun réglage = tous)
     // Un CONTACT du client (lots 100-104) ne gère pas le compte du client : « Mon compte » ne lui est pas proposé
     : CLIENT_LINKS.filter((l) => (!l.module || !Array.isArray(user?.portal_modules) || user.portal_modules.includes(l.module)) && !(user?.contact_nom && l.to === "/portal/mon-compte"));

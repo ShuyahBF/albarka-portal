@@ -3,6 +3,7 @@ import { FileText, Briefcase, CalendarClock, AlertTriangle, Users, UserCog, Mess
 import { apiClient, extractError } from "@/lib/api";
 import { toast } from "sonner";
 import { useAuth } from "@/contexts/AuthContext";
+import ResumeClient from "@/components/ResumeClient";   // lot 139
 import SynthesesMensuelles from "@/components/synthese/SynthesesMensuelles";   // lot 52
 
 function KPI({ icon: Icon, label, value, tone = "emerald", testid }) {
@@ -124,6 +125,7 @@ export function DashboardShared({ admin = false }) {
       </div>
 
       {/* Lot 52 : cartes de synthèse mensuelles (RH, CNSS, Fiscal, Comptable) — espace client seulement */}
+      {!admin && <ResumeClient />}
       {!admin && <SynthesesMensuelles />}
 
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4">

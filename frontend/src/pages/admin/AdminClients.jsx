@@ -16,6 +16,7 @@ import { Label } from "@/components/ui/label";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Link } from "react-router-dom";
 import { useAuth } from "@/contexts/AuthContext";
+import BoutonVoirComme from "@/components/BoutonVoirComme";
 import AccountActions, { AccountDates } from "@/components/AccountActions";
 import { ui } from "@/components/forms-core/ui";
 import { usePresence, PresenceLabel } from "@/components/Presence";
@@ -336,6 +337,7 @@ export default function AdminClients() {
                   </button>
                 </TableCell>
                 <TableCell className="text-right whitespace-nowrap">
+                  <BoutonVoirComme compte={c} />
                   {/* Lot 19 : code PIN de connexion par WhatsApp du client */}
                   {canManage && (
                     <button type="button" onClick={() => setPinCible(c)} title="Code PIN de connexion par WhatsApp"

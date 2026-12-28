@@ -188,6 +188,8 @@ class User(BaseModel):
     is_active: bool = True
     # Espace client : modules ouverts par le cabinet (None = tous).
     portal_modules: Optional[List[str]] = None
+    # Lot 139 : collaborateur limité aux clients qu'on lui a affectés (ses traitements passent au visa du DG)
+    suivi_restreint: bool = False
     created_at: str = Field(default_factory=_now_iso)
     last_login: Optional[str] = None
     # Lots 100-101 : renseignés seulement quand la personne connectée est un CONTACT du client (fonction + options où elle peut agir)

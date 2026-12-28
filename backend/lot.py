@@ -7,5 +7,5 @@
 # Effet voulu : ce fichier étant dans le dossier backend, sa modification force
 # Render à redéployer le serveur, ce qui incrémente aussi le numéro de version
 # (1.N, compteur de déploiements, voir version_deploiement.py).
-LOT = "138"
-LOT_LIBELLE = "Configurateur de coûts : pictogrammes des boutons Exporter (flèche qui sort) et Importer (flèche qui entre) remis dans le bon sens."
+LOT = "139"
+LOT_LIBELLE = "Voir en tant que (DG et super-admin), clients affectés au personnel avec visa du DG, résumé complet au tableau de bord du client."

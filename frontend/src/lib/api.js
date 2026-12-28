@@ -3,6 +3,21 @@ import axios from "axios";
 const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
 export const API = `${BACKEND_URL}/api`;
 
+// Lot 139 — « Voir en tant que » : le jeton de la personne regardée est gardé pour CET onglet seulement ;
+// le jeton du DG / super-admin reste intact dans le navigateur.
+export const CLE_VUE_JETON = "albarka_vue_jeton";
+export const CLE_VUE_INFO = "albarka_vue_info";
+export const jetonCourant = () => sessionStorage.getItem(CLE_VUE_JETON) || localStorage.getItem("albarka_token");
+export const infoVue = () => {
+  try { return JSON.parse(sessionStorage.getItem(CLE_VUE_INFO) || "null"); } catch { return null; }
+};
+export function quitterVue() {
+  const retour = infoVue()?.retour || "/admin";
+  sessionStorage.removeItem(CLE_VUE_JETON);
+  sessionStorage.removeItem(CLE_VUE_INFO);
+  window.location.href = retour;
+}
+
 export const apiClient = axios.create({
   baseURL: API,
   headers: { "Content-Type": "application/json" },
@@ -17,7 +32,7 @@ apiClient.interceptors.request.use((config) => {
     if (typeof config.headers.delete === "function") config.headers.delete("Content-Type");
     else delete config.headers["Content-Type"];
   }
-  const token = localStorage.getItem("albarka_token");
+  const token = jetonCourant();
   if (token) {
     config.headers = config.headers || {};
     config.headers.Authorization = `Bearer ${token}`;
@@ -28,6 +43,11 @@ apiClient.interceptors.request.use((config) => {
 apiClient.interceptors.response.use(
   (r) => r,
   (err) => {
+    // Lot 139 : session « Voir en tant que » expirée ou close → retour à son propre compte
+    if (err?.response?.status === 401 && sessionStorage.getItem(CLE_VUE_JETON)) {
+      quitterVue();
+      return Promise.reject(err);
+    }
     // Lot 44 : maintenance du portail — connexion suspendue (503) ou session fermée : retour à la page de connexion
     const detail = err?.response?.data?.detail;
     const maintenance = err?.response?.status === 503 && detail?.code === "maintenance_portail";

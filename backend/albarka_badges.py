@@ -57,7 +57,10 @@ async def get_badge_counts(user: dict = Depends(get_current_user)):
         requete = {"modifiee_sawali_le": {"$gt": marque["seen_at"]}} if marque and marque.get("seen_at") else {"modifiee_sawali_le": {"$exists": True, "$ne": None}}
         demandes_maj = await db.demandes_sawali.count_documents(requete)
 
-    return {"wa_unread": wa_unread, "diffusion_new": diffusion_new, "demandes_sawali_maj": demandes_maj}
+    # Lot 139 : traitements qui attendent le visa du DG
+    visas = await db.visas.count_documents({"statut": "en_attente"}) if _has_any(user, ["dg"]) else 0
+
+    return {"visas_en_attente": visas, "wa_unread": wa_unread, "diffusion_new": diffusion_new, "demandes_sawali_maj": demandes_maj}
 
 
 class MarkSeenPayload(BaseModel):
