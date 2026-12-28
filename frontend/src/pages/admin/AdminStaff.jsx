@@ -17,6 +17,8 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Checkbox } from "@/components/ui/checkbox";
 import { useAuth } from "@/contexts/AuthContext";
+import BoutonVoirComme from "@/components/BoutonVoirComme";
+import AffecterClients from "@/components/AffecterClients";
 
 import { Plus as Ico15Plus, Trash2 as Ico15Trash2, X as Ico15X } from "lucide-react";
 import ChampsNom from "@/components/ChampsNom";   // NOM + Prénoms (règle 14/11/2026)
@@ -414,6 +416,8 @@ export default function AdminStaff() {
                   <AccountDates account={s} />
                 </TableCell>
                 <TableCell className="text-right whitespace-nowrap">
+                  <BoutonVoirComme compte={s} />
+                  <AffecterClients compte={s} />
                   {/* Lot 16 : code PIN de connexion par WhatsApp */}
                   {pinPossible(s) && (
                     <button type="button" onClick={() => ouvrirPin(s)} title="Code PIN de connexion par WhatsApp"

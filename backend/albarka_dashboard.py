@@ -1,6 +1,7 @@
 """Dashboard & activité récente."""
 from __future__ import annotations
 
+import asyncio
 from typing import Optional
 
 from fastapi import APIRouter, Depends, HTTPException
@@ -69,6 +70,53 @@ async def dashboard_summary(user: dict = Depends(dashboard_user)):
         "clients_total": clients_total,
         "staff_total": staff_total,
     }
+
+
+# Lot 139 : le client voit d'un coup d'œil tout ce qui le concerne, rangé par état
+ETATS = ["attente", "cours", "termines", "valides", "programmes"]
+
+
+@router.get("/resume-client")
+async def resume_client(user: dict = Depends(dashboard_user)):
+    """Une ligne par rubrique : combien d'éléments en attente, en cours, terminés, validés, programmés."""
+    if not is_client(user):
+        return {"lignes": [], "etats": ETATS}
+    moi = {"tenant_id": tenant_id_of(user)}
+    mods = _open_modules(user)
+    demande = {**moi, "type": "demande_service"}
+    mission = {**moi, "type": {"$ne": "demande_service"}}
+    depots = {**moi, "visible": True, "is_deleted": {"$ne": True}}
+    factures = {**moi, "client_visible": True}
+    # (rubrique, lien, module, collection, {état: condition})
+    plan = [
+        ("Pièces", "/portal/documents", "documents", db.documents, {
+            "attente": {**moi, "status": "recu"}, "cours": {**moi, "status": "en_analyse"}, "termines": {**moi, "status": "analyse"}}),
+        ("Documents du cabinet", "/portal/documents-cabinet", "cabinet_documents", db.client_documents, {
+            "attente": {**depots, "viewed_at": None}, "termines": {**depots, "viewed_at": {"$ne": None}},
+            "valides": {**depots, "visa": "vise"}}),
+        ("Factures", "/portal/documents-cabinet", "cabinet_documents", db.invoices, {
+            "attente": {**factures, "status": {"$nin": ["paid", "proforma"]}}, "termines": {**factures, "status": "paid"}}),
+        ("Missions", "/portal/missions", "missions", db.missions, {
+            "attente": {**mission, "status": "en_attente"}, "cours": {**mission, "status": {"$in": ["en_cours", "en_revue"]}},
+            "termines": {**mission, "status": {"$in": ["terminee", "archivee"]}}, "valides": {**mission, "visa": "vise"},
+            "programmes": {**mission, "status": {"$in": ["en_attente", "en_cours"]}, "due_date": {"$nin": [None, ""]}}}),
+        ("Échéances", "/portal/echeances", "echeances", db.echeances, {
+            "attente": {**moi, "status": "en_retard"}, "cours": {**moi, "status": "en_cours"},
+            "termines": {**moi, "status": "traitee"}, "programmes": {**moi, "status": "a_venir"}}),
+        ("Demandes de services", "/portal/demandes", None, db.missions, {
+            "attente": {**demande, "status": "nouvelle"}, "cours": {**demande, "status": "en_cours"},
+            "termines": {**demande, "status": {"$in": ["traitee", "classee"]}}}),
+    ]
+    ouvertes = [p for p in plan if p[2] is None or p[2] in client_modules(user)]
+    comptes = await asyncio.gather(*[p[3].count_documents(q) for p in ouvertes for q in p[4].values()])
+    lignes, i = [], 0
+    for nom, lien, _, _, conditions in ouvertes:
+        ligne = {"rubrique": nom, "lien": lien, **{e: None for e in ETATS}}
+        for etat in conditions:
+            ligne[etat] = comptes[i]
+            i += 1
+        lignes.append(ligne)
+    return {"lignes": lignes, "etats": ETATS}
 
 
 @router.get("/activity")

@@ -103,11 +103,34 @@ async def get_current_user(creds: HTTPAuthorizationCredentials = Depends(_securi
             raise HTTPException(status_code=401, detail="Token invalide")
     except JWTError:
         raise HTTPException(status_code=401, detail="Token invalide")
+    # Lot 139 : aucun contexte avant d'avoir identifié la personne
+    import albarka_suivi as suivi
+    suivi.poser(None)
+    methode = request.method if request is not None else "GET"
+    chemin = request.url.path if request is not None else ""
+    session_vue = acteur = None
+    if payload.get("imp"):
+        session_vue, acteur = await suivi.controler_session_vue(db, payload, methode, chemin)
     user = await db.users.find_one({"id": user_id}, {"_id": 0, "password_hash": 0})
     if not user:
         raise HTTPException(status_code=401, detail="Utilisateur introuvable")
     if not user.get("is_active", True):
         raise HTTPException(status_code=403, detail="Compte désactivé")
+    if session_vue:
+        # Le DG ou le super-admin voit et agit comme la personne : les règles de cette personne s'appliquent,
+        # et les envois du super-admin restent redirigés vers ses contacts de test (lot 20)
+        from albarka_envoi_test import marquer_acteur
+        marquer_acteur(acteur)
+        if user.get("contact_acces"):
+            from albarka_fonctions_contacts import appliquer_acces_contact
+            user = await appliquer_acces_contact(user, request)
+        lecture_seule = session_vue.get("ro", True) and chemin not in suivi.SESSION
+        contexte = await suivi.contexte_de(db, user, chemin, request.url.query if request is not None else "") or {}
+        suivi.poser({**contexte, "lecture_seule": lecture_seule})
+        user["vue_par"] = {"session_id": session_vue["id"], "acteur_nom": acteur.get("full_name"),
+                           "ro": session_vue.get("ro", True), "expire_le": session_vue.get("expire_le"),
+                           "cible_nom": session_vue.get("cible_nom")}
+        return user
     # Mot de passe réinitialisé par le cabinet : les sessions ouvertes avant
     # (jeton émis plus tôt, ou ancien jeton sans date) ne sont plus valables.
     changed = user.get("password_changed_at")
@@ -132,6 +155,7 @@ async def get_current_user(creds: HTTPAuthorizationCredentials = Depends(_securi
         # Lot 106 : le parcours du SUPER-ADMINISTRATEUR est tracé (consultable par le DG seulement)
         from albarka_fonctions_contacts import tracer_super_admin
         await tracer_super_admin(user, request)
+    suivi.poser(await suivi.contexte_de(db, user, chemin, request.url.query if request is not None else ""))
     return user
 
 

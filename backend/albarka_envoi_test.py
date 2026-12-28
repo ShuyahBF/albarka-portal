@@ -66,6 +66,9 @@ async def numero_effectif(numero: Optional[str]) -> Tuple[Optional[str], Optiona
     suspendu = await refus_envoi("wa")
     if suspendu:
         return None, suspendu
+    from albarka_suivi import MESSAGE_ENVOI, envoi_bloque     # lot 139 : pas d'envoi au client avant le visa
+    if envoi_bloque():
+        return None, MESSAGE_ENVOI
     if not mode_test_actif():
         return numero, None
     test_wa, _ = await _reglages()
@@ -83,6 +86,9 @@ async def emails_effectifs(destinataires: List[str]) -> List[str]:
     Lot 22 : liste vide aussi quand le service e-mail est suspendu (contrat SAWALI échu)."""
     from albarka_suspension import refus_envoi
     if await refus_envoi("email"):
+        return []
+    from albarka_suivi import envoi_bloque     # lot 139 : pas d'envoi au client avant le visa
+    if envoi_bloque():
         return []
     if not mode_test_actif():
         return destinataires

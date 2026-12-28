@@ -123,6 +123,8 @@ async def _services_suspendus(request, call_next):
 
 api_router = APIRouter(prefix="/api")
 api_router.include_router(auth_router)
+from albarka_suivi_routes import router as suivi_router  # noqa: E402  (lot 139 : affectations, visas, « Voir en tant que »)
+api_router.include_router(suivi_router)
 api_router.include_router(passkeys_router)   # lot 89 : connexion par empreinte (activée par le super-admin, enrôlements par le DG)
 # Lot 16 : connexion du personnel par WhatsApp (numéro + PIN, puis code OTP)
 # et gestion des codes PIN dans « Personnels » (voir albarka_connexion_whatsapp.py)
